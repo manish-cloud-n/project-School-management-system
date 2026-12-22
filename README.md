@@ -12,7 +12,7 @@ This is a single-school Django application. The demo builds a fictional school r
 1. Install 64-bit Python 3.12 for Windows from [python.org](https://www.python.org/downloads/windows/). Include the Python launcher and pip. In Command Prompt, run `py -3.12 --version`.
 2. Extract the complete ZIP to a writable location such as Documents. Open the folder containing `manage.py`. Do not run the scripts inside the ZIP.
 3. Double-click `setup_demo.bat`. The first run needs internet for Python packages. It creates an isolated environment, applies migrations, seeds an empty local database, solves the full timetable and starts Django. Keep this window open.
-4. Visit [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in Edge or Chrome. Choose Standard 10 and Section A to see a timetable. Select **Sign in** to use the portal.
+4. Visit [https://daybook-manish-school.onrender.com/](https://daybook-manish-school.onrender.com/) in Edge or Chrome. Choose Standard 10 and Section A to see a timetable. Select **Sign in** to use the portal.
 5. Press Ctrl+C to stop. On later visits, double-click `start_school.bat`. Your data remains in the project folder.
 
 | Demo role | Username | Password | Recovery email |
@@ -201,4 +201,5 @@ Use demo accounts only on localhost. Production deployment requires independent 
 =======
 # School-Management-System
 >>>>>>> ed2761d9925010a8cb0bc82a0b46a0d0e6fad06d
+
 
