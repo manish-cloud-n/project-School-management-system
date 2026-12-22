@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Daybook | School management for Windows
 
 This is a single-school Django application. The demo builds a fictional school roster using the supplied Green Field School branding in your own database. The demo has 12 standards, 5 sections each, 120 teachers, 180 students and 2,880 lessons in a published Monday–Saturday week. Sample morning attendance, a staff absence, pending leave, an exam and marks are included. Every demo teacher has two subjects and assignments in both. A real teacher may have one or two subjects. A third teaching subject is rejected.
@@ -193,3 +194,6 @@ Change email from My account. Enter a unique address and the current Daybook pas
 ### Deployment limits
 
 Use demo accounts only on localhost. Production deployment requires independent permission review, HTTPS, protected backups, a private SMTP account, shared rate limits and a proper production server. Upload checks validate size, extension and file signature only. Add malware scanning and a retention policy before admitting live school documents. Use the user-facing controls only with fictional data for demonstrations.
+=======
+# School-Management-System
+>>>>>>> ed2761d9925010a8cb0bc82a0b46a0d0e6fad06d
