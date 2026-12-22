@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}
+<section class="panel"><h2>Build a school week</h2><p>{{plan.days|length}} teaching days · {{total}} periods per class · All classes together</p>
+{% if plan.closed %}<div class="alert alert-success">Closed this week · {{plan.closed.values|join:", "}}. Locks on holidays are skipped.</div><details><summary>Adjusted subject totals</summary>{% for grade,line in plan.summary.items %}<p>Standard {{grade}} · {{line}}</p>{% endfor %}</details>{% endif %}<form class="bar" method="post" data-solve>{% csrf_token %}<label>Week starting<input type="date" name="week" value="{{week|date:'Y-m-d'}}" required></label>
+<label>Locked periods<select name="source"><option value="">Start fresh</option>{% for x in versions %}<option value="{{x.pk}}" {% if x == source %}selected{% endif %}>From {{x}}</option>{% endfor %}</select></label>
+<button name="preflight" value="yes" class="secondary">Check first</button><button>Generate all classes</button></form>
+{% for error in errors %}<div class="text-danger">{{error}}</div>{% empty %}<p class="good">Initial checks passed for {{week}}. The solver will check simultaneous availability.</p>{% endfor %}</section>
+<h2>Version history</h2>{% for x in versions %}<a class="panel d-block" href="/table/{{x.pk}}/">{{x}} <small>Created {{x.created}}</small> →</a>{% empty %}Generate your first week above.{% endfor %}{% endblock %}

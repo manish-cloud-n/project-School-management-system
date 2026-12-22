@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro"><p class="sub">{{today|date:"l, j F Y"}} · {{role}} portal</p>{% if role == "Principal" %}<a href="/data/calendar/new/?holiday=1">Declare holiday</a><a href="/overview/">Approval centre and reports →</a><a class="btn" href="/studio/">Generate timetable</a>{% elif role == "Staff" %}<a class="btn" href="/attendance/students/{% if current_class %}?room={{current_class.pk}}{% endif %}">Mark attendance{% if current_class %} · {{current_class}}{% endif %}</a>{% else %}<a class="btn" href="/leave/">Apply for leave</a>{% endif %}</div>
+<div class="stats">{% for name,val,url in stats %}<a class="panel" href="{{url}}">{{name}}<strong>{{val}}</strong></a>{% endfor %}</div>
+{% if role == "Student" %}<section class="panel bar"><a href="/quizzes/">Take a quiz →</a><a href="/fees/">View fees and receipts →</a></section>{% endif %}
+{% if needs_email %}<p class="panel">Set up password recovery before you need it. <a href="/accounts/email/">Verify your email →</a></p>{% endif %}
+<div class="columns"><div>
+{% if day.closed %}<p class="tag">School closed today</p>{% elif not day.version %}<p class="tag warm">No published timetable for this week.</p>{% endif %}
+{% if role == "Principal" %}
+<section class="panel"><h2>Today's registers</h2>
+{% for session,n,total,pct in summary %}<div class="progress-row"><b>{{session}}</b><progress aria-label="{{session}} register completed" max="100" value="{{pct}}"></progress><span>{{n}} / {{total}}</span></div>{% endfor %}
+<small>Students marked per session · <a href="/attendance/students/?all=1&low=1">View below 75%</a></small></section>
+<section class="panel"><h2>Leave awaiting approval</h2>{% for item in waiting %}<a class="pair" href="/leave/"><span>{% if item.staff_id %}{{item.staff.name}}{% else %}{{item.student.name}}{% endif %}<small>{{item.start|date:"D, j M"}} – {{item.end|date:"D, j M"}} · {{item.kind}}</small></span><span class="tag warm">Review →</span></a>{% empty %}<p>No requests awaiting review.</p>{% endfor %}</section>
+{% else %}
+<section class="panel"><h2>Today's schedule</h2>{% for p,room,subject,duty,slot in agenda %}<div class="pair"><span class="tag">P{{p}} · {{room}}</span><span><b>{{subject}}</b><small>{{slot.start|time:"H:i"}} – {{slot.end|time:"H:i"}}</small></span> {{duty}}</div>{% empty %}No classes today.{% endfor %}</section>
+{% endif %}
+{% if role != "Student" %}<section class="panel"><h2>Daily tools</h2><div class="bar"><a href="/support/">Review student progress</a><a href="/quizzes/new/">Create a quiz</a>{% if role == "Principal" %}<a href="/parents/">Check absence alerts</a><a href="/fees/">Fee ledger</a>{% endif %}<a href="/studio/">Timetable studio</a><a href="/cover/">Find a free teacher</a><a href="/workload/">Workload</a><a href="/data/notices/new/">Post notice</a>{% if role == "Principal" %}<a href="/data/assignments/">Teaching assignments</a>{% endif %}</div></section>{% endif %}
+</div><div>
+{% if role != "Staff" %}<section class="panel"><h2>{% if role == "Principal" %}Absent today{% else %}Upcoming homework{% endif %}</h2>{% for text in todo %}<p>{{text}}</p>{% empty %}Nothing to list today.{% endfor %}{% if role == "Principal" %}<a href="/cover/">Review substitutions →</a>{% endif %}</section>{% endif %}
+{% include "tracker.html" %}
+<section class="panel"><h2>School news</h2>{% for n in notices %}<article><span class="tag">{{n.posted|date:"d M"}}</span><h3>{{n.title}}</h3>{{n.body}}</article>{% empty %}No news yet.{% endfor %}</section>
+{% if events %}<section class="panel"><h2>Coming up</h2>{% for event in events %}<p><span class="tag">{{event.date|date:"d M"}}</span> {{event.title}}</p>{% endfor %}<a href="/data/calendar/">School calendar →</a></section>{% endif %}
+</div></div>{% endblock %}

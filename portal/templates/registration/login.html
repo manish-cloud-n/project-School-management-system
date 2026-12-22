@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<section class="welcome panel"><div class="campus-login"><span>School portal</span></div><div class="signin">
+{% if school.logo %}<img class="custom-logo" src="/photo/school/{{school.pk}}/" alt="{{school.name}}">{% else %}<div role="img" aria-label="Green Field School" class="school-mark"></div>{% endif %}
+<h2>Welcome back</h2><p>Enter your username or unique registered email and your Daybook password.</p>
+<form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in →</button></form>
+<p class="mt-3"><a href="/accounts/password_reset/">Forgot password?</a></p></div></section>{% endblock %}

@@ -1,0 +1,13 @@
+{% if registers %}
+<section class="panel roll-board">
+<h2>{% if role == "Principal" %}Class registers{% else %}My class registers{% endif %}</h2>
+<p>Students marked today · Select a session to {% if role == "Staff" %}open the register{% else %}view the class report{% endif %}.</p>
+<div class="roll-tools"><input type="search" aria-label="Find a class or tutor" placeholder="Search class or tutor"><select aria-label="Register status"><option value="">All classes</option><option value="AM">AM pending</option><option value="PM">PM pending</option><option value="done">Both complete</option></select></div>
+<small aria-live="polite" class="roll-count">{{registers|length}} classes</small>
+<div class="roll-list">
+{% for room,size,progress,done in registers %}
+<div class="roll-line" data-status="{% if done %}done{% else %}{% for session,n in progress %}{% if n < size %}{{session}} {% endif %}{% endfor %}{% endif %}">
+<div><b>{{room}}</b><small>{{room.tutor.name|default:"No tutor assigned"}}</small></div>
+{% for session,n in progress %}<a class="session-link {% if n == size %}complete{% endif %}" href="/attendance/students/?room={{room.pk}}&amp;session={{session}}&amp;date={{today|date:'Y-m-d'}}">{{session}} {{n}}/{{size}}{% if n == size %} ✓{% endif %}</a>{% endfor %}
+</div>{% endfor %}</div></section>
+{% endif %}

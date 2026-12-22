@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<p>PDF, JPEG or PNG · Maximum 5 MB. A replacement submission clears the previous review.</p>
+{% if role == "Staff" or role == "Principal" %}<p><a class="btn" href="/data/homework/new/">Assign homework</a></p>{% endif %}
+{% for h in tasks %}<section class="panel"><div class="pair"><h2>{{h.room}} · {{h.subject}}</h2><span class="tag">Due {{h.due}}</span></div><p>{{h.task}}</p>
+{% if h.resource %}<p><a href="/file/resource/{{h.resource.pk}}/">Download worksheet</a></p>{% endif %}
+{% if role != "Parent" %}{% if role != "Student" or h.due >= today %}<form method="post" enctype="multipart/form-data" class="bar">{% csrf_token %}<input type="hidden" name="task" value="{{h.pk}}"><input type="file" name="file" aria-label="Choose file" required accept=".pdf,.png,.jpg,.jpeg"><button>{% if role == "Student" %}Submit homework{% else %}Upload worksheet{% endif %}</button></form>{% else %}Deadline passed.{% endif %}{% endif %}
+{% for x in h.files %}<article><a href="/file/submission/{{x.pk}}/">{{x.student}} · {{x.created}}</a>
+{% if role == "Principal" or role == "Staff" %}<form class="bar" method="post">{% csrf_token %}<input type="hidden" name="task" value="{{h.pk}}"><input type="hidden" name="submission" value="{{x.pk}}"><input maxlength="250" name="feedback" aria-label="Teacher feedback" value="{{x.feedback}}" required><button>Save feedback</button></form>{% else %}<p>{{x.feedback|default:"Awaiting review"}}</p>{% endif %}</article>{% empty %}<p>No submission yet.</p>{% endfor %}</section>{% empty %}<p>No homework for your classes yet.</p>{% endfor %}{% endblock %}

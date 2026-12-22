@@ -1,0 +1,9 @@
+{
+  "version":"2.0.0",
+  "tasks":[
+    {"label":"Daybook - First setup","type":"shell","command":".\\setup_demo.bat","problemMatcher":[]},
+    {"label":"Daybook - Local demo","type":"shell","command":".\\start_school.bat","problemMatcher":[]},
+    {"label":"Daybook - Gmail OTP","type":"shell","command":".\\start_with_gmail.bat","problemMatcher":[]},
+    {"label":"Daybook - Run tests","type":"shell","command":".\\check_project.bat","problemMatcher":[]}
+  ]
+}

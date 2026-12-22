@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<div class="columns"><div><section class="panel"><h2>Profile</h2>{% if profile.picture %}<img class="avatar" src="/avatar/" alt="Your photo">{% endif %}<p>{{role}} · {{request.user.username}}</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{form.as_p}}<button>Save profile</button></form></section></div>
+<div><section class="panel"><h2>Recovery email</h2><p>{{request.user.email|default:"No email set"}}</p>
+{% if console %}<p class="tag warm">Local demo · Codes appear in the server terminal</p><p>For email delivery, stop the server and run <code>start_with_gmail.bat</code>.</p>{% else %}<p class="tag">Email delivery enabled</p>{% endif %}
+<a class="btn" href="/accounts/email/">Edit email with OTP</a></section><section class="panel"><h2>Password</h2><p>Use your current Daybook password or request a code at your saved address.</p><div class="bar"><a href="/accounts/password_change/">Change password</a><a href="/accounts/password_reset/">Forgot password?</a></div></section></div></div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+{% if form %}<section class="panel"><h2>Schedule a topic</h2>{% for a in assignments %}<span class="tag">{{a.room}} · {{a.subject}}</span>{% endfor %}<form method="post" class="bar">{% csrf_token %}{{form.as_p}}<button>Add lesson</button></form></section>{% endif %}
+<h2>Syllabus progress</h2>{% for t,room,subject,items,count in summary %}<section class="panel"><div class="pair"><b>{{room}} · {{subject}} · {{t.name}}</b><span><progress max="{{items|length}}" value="{{count}}"></progress> {{count}} / {{items|length}}</span></div>
+{% for x in items %}<div class="pair">{{x.date}} · {{x.title}} · {{x.done|yesno:"Complete,Planned"}}{% if form %}<form method="post">{% csrf_token %}<button name="toggle" value="{{x.pk}}">{{x.done|yesno:"Reopen,Complete"}}</button></form>{% endif %}</div>{% endfor %}</section>{% empty %}No lesson plans yet.{% endfor %}{% endblock %}

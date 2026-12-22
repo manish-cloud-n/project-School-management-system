@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+<div class="columns"><div><section class="panel"><h2>Conversations</h2>{% for g in choices %}<a class="pair" href="?link={{g.pk}}">{{g.child}} <small>{{g.child.room}} · {{g.child.room.tutor.name}}</small></a>{% empty %}No linked parent and class teacher yet. Ask the principal to check the class and parent account.{% endfor %}</section></div>
+{% if active %}<div><section class="panel"><h2>{{active.child.name}} · {{active.child.room}}</h2><small>{{active.child.room.tutor.name}} and {{active.child.parent}}</small>{% for x in items %}<article><b>{{x.from_parent|yesno:"Parent,Class teacher"}}</b> · {{x.created}}<p>{{x.body|linebreaksbr}}</p></article>{% endfor %}
+<form method="post">{% csrf_token %}<input type="hidden" name="link" value="{{active.pk}}"><label>Message<textarea rows="3" maxlength="2000" required name="body"></textarea></label><button>Send message</button></form></section></div>{% endif %}</div>{% endblock %}

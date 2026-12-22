@@ -1,0 +1,92 @@
+DAYBOOK COMMUNITY  |  Windows and VS Code
+
+Extract the entire ZIP to a new writable folder. Install Python 3.12 x64.
+From the extracted folder or the inner Daybook folder run ONE command.
+    .\RUN_GMAIL.bat    Setup and use the school Gmail sender
+    .\RUN_DAYBOOK.bat  Setup and print emails to this terminal only
+Both commands install dependencies and migrate. They seed only empty databases.
+To preserve an existing installation read step 2 below BEFORE launching.
+Use http://127.0.0.1:8000/ when Django starts. Keep the terminal open.
+Stop with Ctrl+C. Do not run both servers at once.
+
+ACCOUNT HELP
+The sender's Google app password goes only in the Gmail launcher's hidden
+prompt. To change the sender, stop the server and run RUN_GMAIL.bat again.
+For a recipient change, sign in and choose My account > Edit email with OTP.
+Enter your new mailbox and CURRENT DAYBOOK password. Verify the code in
+that same browser. Sign in by username or unique email next time.
+Change password uses the CURRENT DAYBOOK password and the new one twice.
+If locked out, use Forgot password and your saved mailbox. If the old
+mailbox is unavailable, ask the authorised administrator for a password
+reset. The local owner can run the following from the inner Daybook folder.
+    .\.venv\Scripts\python.exe manage.py changepassword principal
+Replace principal with the actual account name when appropriate.
+
+DAYBOOK   |   Green Field School   |   Windows 64-bit
+
+1. Extract the ZIP into a NEW folder. Open Daybook beside manage.py.
+2. For a new demo go straight to step 3. To upgrade SQLite, first stop
+   the old server with Ctrl+C. Back up the whole old folder. COPY its
+   db.sqlite3, .local-key and private_uploads (if present) into the new
+   Daybook folder BEFORE setup. Keep the old folder as a backup.
+3. Install Python 3.12 x64 with pip and the launcher. In Command Prompt,
+   check py -3.12 --version. Run setup_demo.bat. Allow setup to finish.
+   Internet is needed to download packages. Existing accounts are kept.
+4. Open http://127.0.0.1:8000/ and select Sign in.
+   Principal     principal    Campus!2026P
+   Teacher       teacher      Campus!2026T
+   Student       student      Campus!2026S
+   Parent        parent       Campus!2026G   (fresh demo only)
+   These are fictional demo accounts only. Older installations keep
+   their original school name and passwords. Edit Setup > School profile.
+5. On later visits run start_school.bat. For real Gmail delivery stop the
+   server and run start_with_gmail.bat instead. See README.md first.
+
+TEST A SATURDAY HOLIDAY
+Sign in as principal > Declare holiday > select the Saturday of the
+published week > enter a title > leave Holiday checked > Save. Wait for
+the solver. Open Timetable. You should see five teaching days and a
+Holiday row. Review Exams and Substitutions. To reopen, edit Calendar
+and clear Holiday. An unpublished week still needs Generate and Publish.
+
+TEST RECOVERY
+Local demo only: sign out, click Forgot password, enter principal@example.org
+and read the six digits in the server terminal. Enter them in the same
+browser with a new password. The old password will stop working.
+For Gmail, use the Gmail launcher, sign in, click your username, choose
+Recovery email and verify your real address before you forget your password.
+Never send anyone your Google app password.
+
+VERIFY
+Run check_project.bat to write check_results.txt. See REQUIREMENTS.md for
+the feature audit and README.md for full instructions.
+
+VS CODE | Windows PowerShell
+Open the extracted Daybook folder, then Terminal > New Terminal.
+First use         .\setup_demo.bat
+Later local use   .\start_school.bat
+Gmail delivery    .\start_with_gmail.bat
+Use one launcher at a time. Stop the server with Ctrl+C before switching.
+Each person needs a unique email. All four roles can verify it from My account. See README.md for Google setup.
+
+EXISTING DEMO ONLY | After copying your backup and running setup, stop
+the server. Preview the name changes and then apply them if appropriate.
+.\.venv\Scripts\python.exe manage.py refresh_demo_names
+.\.venv\Scripts\python.exe manage.py refresh_demo_names --apply
+This only accepts the original demo rosters. Custom names are protected.
+
+NEW FEATURES | Quick demonstration
+1. Sign in as student. Open Quizzes and submit Maths practice.
+2. Sign in as parent. View marks, quiz score, attendance and homework.
+   Open Fees, select a receipt and use Print or save PDF.
+3. Sign in as teacher. Open Student support and Workload. Use the filters.
+   Open Quizzes > Create quiz and choose an assigned class and subject.
+4. Sign in as principal. Use Parents for family accounts and email status.
+   Use Fees to assign charges and record actual payments received separately.
+5. For real absence alerts, launch with Gmail, sign in as parent and verify
+   a real address. Mark 10A student S10A1 absent for a new session as teacher.
+   Check the principal's Parents page. Local mode prints mail in the terminal.
+
+Existing databases get new tables without inserting sample transactions or
+accounts. Use Parents as principal to link a new account. For a copy of the
+original fictional demo only, see the optional family_demo command in README.md.

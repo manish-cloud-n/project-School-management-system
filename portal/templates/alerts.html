@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+<div class="columns"><div><section class="panel"><div class="pair"><h2>Updates and reminders</h2><form method="post">{% csrf_token %}<button>Mark read</button></form></div>
+{% for text,url,when,new in feed %}<a class="pair" href="{{url}}">{{text}} {% if new %}<span class="tag">New</span>{% endif %}</a>{% empty %}You're up to date.{% endfor %}</section></div>
+<div><section class="panel" id="events"><h2>Coming up</h2>{% for e in events %}<p>{{e.date}} · {{e.title}}</p>{% empty %}No events scheduled.{% endfor %}</section><section id="news" class="panel"><h2>Announcements</h2>{% for n in news %}<article><b>{{n.title}}</b><p>{{n.body|linebreaksbr}}</p></article>{% empty %}No announcements.{% endfor %}</section></div></div>{% endblock %}

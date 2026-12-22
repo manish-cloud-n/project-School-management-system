@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<div class="intro"><h2>{{s.name}} · {{s.room}}</h2><a class="btn" href="/fees/">Fees and receipts →</a></div>
+<div class="columns"><div>
+<section class="panel"><h2>Attendance</h2><p>{{present}} present out of {{total}} recorded sessions</p>
+<details><summary>Last 30 sessions</summary>{% for a in history %}<div class="pair">{{a.date}} · {{a.session}} <b>{{a.present|yesno:"Present,Absent"}}</b></div>{% empty %}No records yet.{% endfor %}</details></section>
+<section class="panel"><h2>Marks and quiz scores</h2>{% for m in marks %}<div class="pair">{{m.subject}} · {{m.exam}} <b>{{m.score}} / {{m.maximum}}</b></div>{% empty %}No marks recorded.{% endfor %}{% for a in results %}<div class="pair">{{a.quiz.title}} <b>{{a.score}} / {{a.maximum}}</b></div>{% endfor %}</section>
+</div><div><section class="panel"><h2>Homework</h2>{% for h in tasks %}<article><span class="tag">Due {{h.due}}</span><h3>{{h.subject}}</h3>{{h.task}}</article>{% empty %}No upcoming homework.{% endfor %}</section>
+<section class="panel"><h2>Absence alerts</h2>{% if console %}<p class="tag warm">Local demo · Email delivery is off</p>{% endif %}{% if g.verified and g.verified == request.user.email %}<p>{{g.verified}}</p>{% else %}<p><a href="/accounts/email/">Verify your email</a> to activate notifications.</p>{% endif %}
+<form method="post">{% csrf_token %}<label><input type="checkbox" name="alerts" {% if g.alerts %}checked{% endif %}> Email me when an absence is recorded</label><button>Save preference</button></form></section></div></div>
+{% endblock %}

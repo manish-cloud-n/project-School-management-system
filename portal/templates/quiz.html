@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<p>{{q.room}} · {{q.subject}} · Due {{q.due}}</p>
+{% if role != 'Student' %}<section class="panel"><h2>Submissions</h2>{% for a in results %}<div class="pair">{{a.student}} · {{a.submitted}}<b>{{a.score}} / {{a.maximum}}</b></div>{% empty %}<p>No submissions yet.</p>{% endfor %}
+{% if q.due >= today %}<form method="post">{% csrf_token %}<button>{{q.closed|yesno:"Reopen quiz,Close quiz"}}</button></form>{% endif %}</section>
+<section class="panel"><h2>Answer key</h2>{% for x in questions %}<p>{{forloop.counter}}. {{x.prompt}}</p>{% for key,value in x.choices %}<div {% if key == x.answer %}class="tag"{% endif %}>{{key}}. {{value}}</div>{% endfor %}{% endfor %}</section>
+{% elif result %}<section class="panel"><span class="tag">Submitted {{result.submitted}}</span><h2>Your score is {{result.score}} / {{result.maximum}}</h2><a href="/quizzes/">All quizzes →</a></section>
+{% elif q.closed or q.due < today %}<p>This quiz has closed.</p>
+{% else %}<form method="post" class="narrow">{% csrf_token %}{% for x in questions %}<fieldset class="panel"><legend>{{forloop.counter}}. {{x.prompt}}</legend>{% for key,value in x.choices %}<label class="quiz-choice"><input type="radio" required name="q{{x.pk}}" value="{{key}}"> {{key}}. {{value}}</label>{% endfor %}</fieldset>{% endfor %}<button>Submit final answers</button></form>{% endif %}{% endblock %}

@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block content %}
+<form class="bar"><input aria-label="Week" type="date" name="date" value="{{start|date:'Y-m-d'}}"><button>Show week</button><a href="/plans/">Lesson plans</a></form>
+<div class="toolgrid">{% for d,closed,items,topics,events in week %}<section class="panel"><h2>{{d|date:"D, j M"}}</h2>{% for e in events %}<p>{{e.title}}</p>{% endfor %}{% if closed %}School closed{% else %}{% for p,title,kind in items %}<p><b>P{{p}}</b> · {{title}} <small>{{kind}}</small></p>{% empty %}No published duties.{% endfor %}{% endif %}{% for x in topics %}<p class="tag">{{x.title}} · {{x.done|yesno:"Done,Planned"}}</p>{% endfor %}</section>{% endfor %}</div>{% endblock %}

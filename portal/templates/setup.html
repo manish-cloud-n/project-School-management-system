@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<div class="tiles">{% for k,v in items %}<a class="panel" href="/data/{{k}}/">{{v.1}} →</a>{% endfor %}<a class="panel" href="/data/audit/">Activity log →</a><form class="panel" method="post" action="/backup/">{% csrf_token %}<button>Back up database</button></form></div>{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<section class="panel narrow"><div id="recovery-guide"></div><script type="module" src="/static/recovery-enhancement/recovery.js"></script><p>{{help_text}}</p>
+{% if console %}<p class="alert alert-warning">Local demo · Check the server terminal for the code. Email delivery is off. For Gmail, stop this server and run start_with_gmail.bat.</p>{% else %}<p class="tag">Email delivery enabled · Check your inbox and spam folder</p>{% endif %}
+<form method="post">{% csrf_token %}{{form.as_p}}{% if password %}{{password.as_p}}{% endif %}<button>{{button}}</button></form>
+<div class="bar mt-3">{% if back %}<a href="{{back}}">Request another code</a>{% endif %}<a href="{% if role %}/account/{% else %}/accounts/login/{% endif %}">{% if role %}My account{% else %}Sign in{% endif %}</a></div></section>
+{% endblock %}

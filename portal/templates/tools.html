@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<div class="columns"><section class="panel"><h2>Search Daybook</h2><form class="bar"><input type="search" name="q" value="{{query}}" required placeholder="Search tools or notices" aria-label="School search"><button>Search</button></form>{% if query %}{% for text,url in hits %}<a class="pair" href="{{url}}">{{text}} →</a>{% empty %}No matches. Try a shorter search.{% endfor %}{% endif %}</section>
+<section class="panel"><h2>Daybook assistant</h2><p>Ask a short question in English. This offline guide finds a relevant school help topic.</p>
+{% if answer %}<article><b>{{question}}</b><p>{{answer.0}}</p><a href="{{answer.1}}">Open →</a></article>{% endif %}
+<form class="bar" method="post">{% csrf_token %}<input name="question" placeholder="How do I reset my password?" aria-label="Ask Daybook" required maxlength="300"><button>Ask</button></form></section></div>
+<div class="toolgrid">{% for label,url in actions %}<a href="{{url}}" class="panel">{{label}} →</a>{% endfor %}</div>{% endblock %}

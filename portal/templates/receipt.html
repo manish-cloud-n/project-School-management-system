@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block content %}
+<section class="panel narrow"><h2>{{school.name}}</h2><p>{{p.created}} · {{p.charge.student}}</p><div class="pair">Invoice #{{p.charge.pk}} <b>{{p.charge.title}}</b></div><div class="pair">Amount received <h2>₹{{p.amount}}</h2></div><div class="pair">{{p.method}} <b>{{p.reference}}</b></div><p>Recorded by {{p.cashier.username}}</p><div class="bar d-print-none"><button onclick="window.print()">Print or save PDF</button><a href="/fees/">Back to fees</a></div></section>{% endblock %}

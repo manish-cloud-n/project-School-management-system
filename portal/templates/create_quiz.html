@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<form class="narrow" method="post">{% csrf_token %}<section class="panel"><p>For students with logins in Standards 10–12. The deadline is the end of the selected day.</p>{% for a in assignments %}<span class="tag">{{a.room}} · {{a.subject}}</span>{% endfor %}{{form.as_p}}</section>
+{{qs.management_form}}{{qs.non_form_errors}}
+<div id="questions">{% for f in qs %}<section class="panel"><h2>Question {{forloop.counter}}</h2>{{f.as_p}}</section>{% endfor %}</div>
+<template id="new-question"><section class="panel"><h2>Question __number__</h2>{{qs.empty_form.as_p}}</section></template>
+<div class="bar"><button type="button" id="add-question" class="secondary">Add question</button><button type="button" id="remove-question" class="secondary">Remove last</button><button>Publish quiz</button></div></form>{% endblock %}

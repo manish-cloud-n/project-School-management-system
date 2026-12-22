@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<p><a href="/data/staff/">Staff directory</a> / {{teacher.code}} · {{current}} of {{teacher.weekly}} weekly periods · {{teacher.daily}} per day</p>
+<p>Tick additional classes to assign. To release an existing class, open its assignment and select a replacement.</p>
+<form method="post">{% csrf_token %}
+{% for subject,options in blocks %}<section class="panel"><h2>{{subject}}</h2><div class="tiles">
+{% for key,room,prev,hours,id in options %}{% if prev == teacher %}<a class="tag" href="/data/assignments/{{id}}/">{{room}} · {{hours}} periods · Edit</a>{% else %}<label><input type="checkbox" name="allocation" value="{{key}}"> {{room}} · {{hours}} periods<small>{{prev.name|default:"Unassigned"}}</small></label>{% endif %}{% empty %}<p>Add this subject to weekly targets first.</p>{% endfor %}</div></section>{% endfor %}
+<div class="bar"><label><input type="checkbox" name="transfer"> Replace current teachers for selected classes</label><button>Save classes</button><a href="/studio/">Check coverage</a></div>
+</form>{% endblock %}
