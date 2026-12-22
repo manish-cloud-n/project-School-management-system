@@ -1,3 +1,7 @@
+﻿## Live Demo
+
+[Visit School Management System](https://daybook-manish-school.onrender.com)
+
 <<<<<<< HEAD
 # Daybook | School management for Windows
 
@@ -197,3 +201,4 @@ Use demo accounts only on localhost. Production deployment requires independent 
 =======
 # School-Management-System
 >>>>>>> ed2761d9925010a8cb0bc82a0b46a0d0e6fad06d
+
