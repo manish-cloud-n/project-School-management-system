@@ -1,7 +1,7 @@
 ## Repository & Live Deployment
 
 - **GitHub Repository**: [https://github.com/manish-cloud-n/project-School-management-system](https://github.com/manish-cloud-n/project-School-management-system)
-- **Live Render Demo**: [https://daybook-manish-school.onrender.com](https://daybook-manish-school.onrender.com) *(free tier may take ~30–60s to wake up)*
+- **Live Render Demo**: [https://project-school-management-system.onrender.com](https://project-school-management-system.onrender.com) *(free tier may take ~30–60s to wake up)*
 
 ## Latest Features
 - Redesigned interactive homepage with dark/light mode, live database metrics, Bento grid timetable finder, live preview tabs, role carousel, timeline, and FAQ accordion.
