@@ -1,0 +1,66 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">Switch Daybook between local SQLite (WAL mode) and Supabase PostgreSQL at any time.</p>
+  <a class="btn secondary" href="/db-backup/">SQLite backups</a>
+</div>
+
+<div class="stats" style="margin-bottom:20px;">
+  <div class="panel">Active Engine<strong>{% if is_pg %}Supabase{% else %}SQLite{% endif %}</strong></div>
+  <div class="panel">Status<strong>{% if 'Connected' in test_status %}Healthy{% else %}Check{% endif %}</strong></div>
+  <div class="panel">Host / File<strong style="font-size:1rem;word-break:break-all;">{% if is_pg %}{{db_host}}{% else %}db.sqlite3{% endif %}</strong></div>
+  <div class="panel">Supabase URI<strong>{% if supabase_configured %}Saved{% else %}Not set{% endif %}</strong></div>
+</div>
+
+<div class="columns">
+  <section class="panel">
+    <h2>Connect Supabase PostgreSQL</h2>
+    <p class="sub" style="margin-bottom:14px;">Paste your connection string from <strong>Supabase Dashboard → Project Settings → Database → Connection string → URI</strong>. Daybook tests connectivity before saving to <code>Daybook/.env</code>.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_supabase">
+      <p style="margin-bottom:12px;">
+        <label>Supabase PostgreSQL URI (<code>SUPABASE_DB_URL</code>)
+          <input type="password" name="supabase_db_url" placeholder="postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres" required autocomplete="new-password">
+        </label>
+      </p>
+      <p style="margin-bottom:12px;">
+        <label>Supabase Project URL (optional)
+          <input type="url" name="supabase_url" value="{{supabase_url}}" placeholder="https://<project-ref>.supabase.co" autocomplete="off">
+        </label>
+      </p>
+      <div class="bar" style="margin:0;">
+        <button type="submit">Test &amp; Save Supabase Connection</button>
+      </div>
+    </form>
+
+    {% if supabase_configured %}
+    <form method="post" style="margin-top:12px;" onsubmit="return confirm('Disconnect Supabase URI and revert to local SQLite?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="disconnect_supabase">
+      <button type="submit" class="danger">Disconnect Supabase</button>
+    </form>
+    {% endif %}
+
+    <hr>
+    <h3>Move existing SQLite data to Supabase</h3>
+    <p class="sub" style="margin-bottom:8px;">Run these 3 commands inside the <code>Daybook/</code> folder after saving your Supabase URI:</p>
+    <pre style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:12.5px;overflow:auto;">.\.venv\Scripts\python.exe manage.py dumpdata --natural-foreign --natural-primary -e contenttypes -e auth.Permission -o sqlite_export.json
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py loaddata sqlite_export.json</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Live database table counts</h2>
+    <table>
+      <thead><tr><th>Table / Model</th><th style="text-align:right;">Rows</th></tr></thead>
+      <tbody>
+        {% for label,count in table_counts %}
+          <tr><td>{{label}}</td><td style="text-align:right;"><strong>{{count}}</strong></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="sub" style="margin-top:10px;">Health check: <strong>{{test_status}}</strong> · Database: <code>{{db_name}}</code></p>
+  </section>
+</div>
+{% endblock %}

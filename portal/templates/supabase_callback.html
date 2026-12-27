@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel narrow" style="max-width:480px;margin:3rem auto;text-align:center;padding:2.2rem;">
+  <span class="tag">Supabase Auth</span>
+  <h2 style="margin-top:1rem;" id="cb-title">Finishing email confirmation…</h2>
+  <p class="sub" id="cb-msg" style="margin-top:0.5rem;">Verifying your session securely with Supabase.</p>
+  <div class="bar" style="justify-content:center;margin-top:1.5rem;">
+    <a class="btn secondary" href="/supabase/login/">Go to Sign in</a>
+  </div>
+</section>
+<script>
+(async () => {
+  const hash = window.location.hash.replace(/^#/, '');
+  const params = new URLSearchParams(hash);
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token') || '';
+  const expiresIn = params.get('expires_in') || '3600';
+  const errDesc = params.get('error_description');
+
+  const titleEl = document.getElementById('cb-title');
+  const msgEl = document.getElementById('cb-msg');
+
+  if (errDesc) {
+    titleEl.textContent = 'Confirmation link issue';
+    msgEl.textContent = errDesc + ' You can sign in directly below.';
+    return;
+  }
+  if (!accessToken) {
+    titleEl.textContent = 'Email confirmed!';
+    msgEl.textContent = 'Sign in with your email and password to open your protected dashboard.';
+    return;
+  }
+  try {
+    const res = await fetch('/supabase/session/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}'
+      },
+      body: JSON.stringify({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: Number(expiresIn) || 3600
+      })
+    });
+    const data = await res.json();
+    if (res.ok && data.redirect) {
+      window.location.replace(data.redirect);
+      return;
+    }
+    titleEl.textContent = 'Could not complete sign-in';
+    msgEl.textContent = data.error || 'Please sign in manually below.';
+  } catch {
+    titleEl.textContent = 'Network issue';
+    msgEl.textContent = 'Please sign in directly below.';
+  }
+})();
+</script>
+{% endblock %}

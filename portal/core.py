@@ -30,8 +30,6 @@ def role(u):
         return TEACHER
     if hasattr(u, "student") and u.student.eligible:
         return PUPIL
-    if hasattr(u, "guardian") and not u.guardian.child.passed:
-        return PARENT
     return ""
 
 

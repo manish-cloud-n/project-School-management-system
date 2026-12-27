@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="intro">
+  <p class="sub">This page is guarded by <code>@supabase_login_required</code> and verified live against Supabase Auth.</p>
+  <form method="post" action="/supabase/logout/" style="margin:0;">
+    {% csrf_token %}
+    <button type="submit" class="danger">Sign out of Supabase</button>
+  </form>
+</div>
+
+<div class="stats" style="margin-bottom:20px;">
+  <div class="panel">Auth Status<strong style="color:#059669;">Verified</strong></div>
+  <div class="panel">RLS Role<strong>{{sb_profile.role|default:"student"|capfirst}}</strong></div>
+  <div class="panel">Email<strong style="font-size:1rem;word-break:break-all;">{{sb_user.email}}</strong></div>
+  <div class="panel">Auth Events<strong>{{sb_activity|length}}</strong></div>
+</div>
+
+<div class="columns">
+  <section class="panel">
+    <h2>Your RLS-protected profile</h2>
+    <p class="sub" style="margin-bottom:12px;">Fetched directly from <code>public.profiles</code> using your session JWT. Only your own row is readable, and <code>role</code> updates are locked at the database layer.</p>
+    <form method="post">
+      {% csrf_token %}
+      <p style="margin-bottom:12px;">
+        <label>Supabase User ID
+          <input type="text" value="{{sb_user.id}}" readonly>
+        </label>
+      </p>
+      <p style="margin-bottom:12px;">
+        <label>Full name
+          <input type="text" name="full_name" value="{{sb_profile.full_name|default:''}}" maxlength="120">
+        </label>
+      </p>
+      <button type="submit">Save profile to Supabase</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Recent auth activity (RLS-scoped)</h2>
+    <table>
+      <thead><tr><th>Event</th><th>Email</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for row in sb_activity %}
+          <tr>
+            <td><span class="tag">{{row.event}}</span></td>
+            <td>{{row.email}}</td>
+            <td><small>{{row.created_at|slice:":19"|cut:"T"}}</small></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">No auth activity rows recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <hr>
+    <h3>Protected JSON API</h3>
+    <p class="sub">Test <code>GET /api/supabase/me/</code> with your HttpOnly session cookie or <code>Authorization: Bearer &lt;token&gt;</code> header. <a href="/api/supabase/me/">Open JSON →</a></p>
+  </section>
+</div>
+{% endblock %}

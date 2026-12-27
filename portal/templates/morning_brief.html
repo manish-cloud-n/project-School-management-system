@@ -1,0 +1,71 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro d-print-none">
+  <p class="sub">Generated live from SQLite on {{generated_at|date:"l, j F Y · H:i"}}.</p>
+  <div class="bar" style="margin:0;">
+    <a class="btn secondary" href="/analytics/">Analytics</a>
+    <button type="button" onclick="print()">Print / Save PDF</button>
+  </div>
+</div>
+
+<div class="stats" style="margin-bottom:20px;">
+  <div class="panel">AM Register<strong>{{am_marked}} / {{total_students}}</strong></div>
+  <div class="panel">PM Register<strong>{{pm_marked}} / {{total_students}}</strong></div>
+  <div class="panel">Pending Leave<strong>{{pending_leaves|length}}</strong></div>
+  <div class="panel">Today's Logins<strong>{{recent_logins}}</strong></div>
+</div>
+
+{% if alerts.by_user or alerts.by_ip %}
+<div class="panel" style="border-left:5px solid #dc2626;background:#fef2f2;">
+  <strong style="color:#991b1b;">Security Alerts (Failed Logins in last {{alerts.window}} min)</strong>
+  <p style="margin:4px 0 0;color:#7f1d1d;">
+    {% for u in alerts.by_user %}{{u.username}} ({{u.hits}}) · {% endfor %}
+    {% for i in alerts.by_ip %}{{i.ip_address}} ({{i.hits}}) · {% endfor %}
+  </p>
+</div>
+{% endif %}
+
+<div class="columns">
+  <section class="panel">
+    <h2>Pending leave approvals</h2>
+    {% for item in pending_leaves %}
+      <div class="pair"><span><strong>{% if item.staff_id %}{{item.staff.name}}{% elif item.student_id %}{{item.student.name}}{% else %}Request{% endif %}</strong><small>{{item.kind}} · {{item.start|date:"d M"}} – {{item.end|date:"d M"}}</small></span><a href="/leave/">Review →</a></div>
+    {% empty %}<p class="sub">No leave requests waiting.</p>{% endfor %}
+    <hr>
+    <h2>Absent staff today</h2>
+    {% for reg in staff_absent %}
+      <div class="pair"><span>{{reg.staff.name}} ({{reg.staff.code}})</span><span class="tag warm">Absent</span></div>
+    {% empty %}<p class="sub">No staff marked absent today.</p>{% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Pending cover requests</h2>
+    {% for req in pending_covers %}
+      <div class="pair"><span><strong>{{req.lesson.room}} · P{{req.period}}</strong><small>{{req.lesson.subject.name}} → {{req.substitute.name}}</small></span><span class="tag warm">Pending</span></div>
+    {% empty %}<p class="sub">No pending cover requests.</p>{% endfor %}
+    <hr>
+    <h2>Fee snapshot</h2>
+    <div class="pair"><span>Total charged</span><strong>₹{{charged|floatformat:2}}</strong></div>
+    <div class="pair"><span>Total collected</span><strong class="good">₹{{paid|floatformat:2}}</strong></div>
+    <div class="pair"><span>Outstanding balance</span><strong>₹{{balance|floatformat:2}}</strong></div>
+  </section>
+</div>
+
+<div class="columns">
+  <section class="panel">
+    <h2>Open feedback / tickets</h2>
+    {% for t in open_tickets %}
+      <div class="pair"><span><strong>{{t.category}}</strong><small>{{t.body|truncatechars:65}}</small></span><span class="tag warm">{{t.state}}</span></div>
+    {% empty %}<p class="sub">All feedback tickets resolved.</p>{% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Upcoming events &amp; exams</h2>
+    {% for ev in events %}
+      <div class="pair"><span>{{ev.title}}{% if ev.holiday %} (Holiday){% endif %}</span><span class="tag">{{ev.date|date:"d M"}}</span></div>
+    {% empty %}<p class="sub">No upcoming events.</p>{% endfor %}
+    {% for ex in exams %}
+      <div class="pair"><span>Exam: {{ex.title}} ({{ex.room}})</span><span class="tag warm">{{ex.date|date:"d M"}} P{{ex.period}}</span></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

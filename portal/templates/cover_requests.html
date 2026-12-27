@@ -1,0 +1,107 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">Send substitution cover requests and accept or decline in one click — accepting automatically saves the live Cover duty in SQLite.</p>
+  <a class="btn secondary" href="/cover/">Open cover schedule</a>
+</div>
+
+<div class="panel">
+  <h2>{% if role == "Staff" %}Requests assigned to you{% else %}Pending cover requests{% endif %}</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Date &amp; Period</th>
+          <th>Class &amp; Subject</th>
+          <th>Substitute</th>
+          <th>Note</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in inbox %}
+        <tr>
+          <td><strong>{{req.date|date:"D, d M"}}</strong> · P{{req.period}}</td>
+          <td>{{req.lesson.room}} · {{req.lesson.subject.name}}<small>From: {{req.lesson.staff.name}}</small></td>
+          <td>{{req.substitute.name}} ({{req.substitute.code}})</td>
+          <td>{{req.note|default:"—"}}</td>
+          <td>
+            <span class="tag {% if req.status == 'Pending' %}warm{% elif req.status == 'Declined' %}danger{% endif %}">{{req.status}}</span>
+          </td>
+          <td>
+            {% if req.status == "Pending" %}
+              <form method="post" class="bar" style="margin:0;gap:6px;">
+                {% csrf_token %}
+                <input type="hidden" name="req_id" value="{{req.pk}}">
+                <button type="submit" name="op" value="accept" style="min-height:34px;padding:5px 10px;font-size:13px;">Accept</button>
+                <button type="submit" name="op" value="decline" class="danger" style="min-height:34px;padding:5px 10px;font-size:13px;">Decline</button>
+              </form>
+            {% else %}
+              <small>{{req.responded_at|date:"d M, H:i"}}</small>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">No pending cover requests right now.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if role == "Principal" or role == "Staff" %}
+<div class="panel">
+  <h2>Send a new cover request</h2>
+  {% if v %}
+  <form method="post" class="bar" style="align-items:end;flex-wrap:wrap;gap:12px;">
+    {% csrf_token %}
+    <input type="hidden" name="op" value="create">
+    <label>Date
+      <input type="date" name="date" value="{{today|date:'Y-m-d'}}" required>
+    </label>
+    <label style="flex:1;min-width:220px;">Lesson (Day · Period · Class · Subject)
+      <select name="lesson" required>
+        {% for l in lessons %}
+          <option value="{{l.pk}}">D{{l.day|add:1}} P{{l.period}} · {{l.room}} · {{l.subject.name}} ({{l.staff.name}})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="flex:1;min-width:200px;">Substitute teacher
+      <select name="substitute" required>
+        {% for t in teachers %}
+          <option value="{{t.pk}}">{{t.name}} ({{t.code}} · {{t.first.name}})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="flex:1;min-width:180px;">Note (optional)
+      <input name="note" maxlength="240" placeholder="e.g. Teacher on casual leave">
+    </label>
+    <button type="submit">Send request</button>
+  </form>
+  {% else %}
+    <p class="sub">Publish a weekly timetable first before sending cover requests.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="panel scroll">
+  <h2>Request history</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Period</th><th>Class / Subject</th><th>Substitute</th><th>Requested by</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for req in requests_list %}
+      <tr>
+        <td>{{req.date|date:"d M Y"}}</td>
+        <td>P{{req.period}}</td>
+        <td>{{req.lesson.room}} · {{req.lesson.subject.name}}</td>
+        <td>{{req.substitute.name}}</td>
+        <td>{{req.requested_by.username}}</td>
+        <td><span class="tag {% if req.status == 'Pending' %}warm{% endif %}">{{req.status}}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">No cover request history yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

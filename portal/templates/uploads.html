@@ -1,0 +1,200 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">Upload, preview, organize, and download school documents — every record is saved directly in the database.</p>
+  <a class="btn secondary" href="/work/">Homework hand-ins →</a>
+</div>
+
+{% if role == "Principal" or role == "Staff" %}
+<section class="panel">
+  <h2>Upload a new file</h2>
+  <form method="post" enctype="multipart/form-data" id="upload-form">
+    {% csrf_token %}
+    <div id="dropzone" tabindex="0" role="button" aria-label="Choose or drop a file" style="border:2px dashed #6366f1;border-radius:16px;padding:1.8rem 1rem;text-align:center;background:rgba(79,70,229,0.04);cursor:pointer;margin-bottom:14px;transition:all .2s ease;">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <div style="font-weight:700;" id="dz-title">Drag &amp; drop a file here, or click to browse</div>
+      <small id="dz-meta">PDF, JPG, PNG, DOCX, or XLSX · Max 10 MB</small>
+      <input type="file" name="file" id="dz-input" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+    </div>
+
+    <div class="bar" style="flex-wrap:wrap;gap:12px;margin:0;align-items:end;">
+      <label style="flex:2;min-width:180px;">Title
+        <input type="text" name="title" maxlength="160" placeholder="e.g. Term 1 Maths Worksheet">
+      </label>
+      <label style="flex:1;min-width:140px;">Category
+        <select name="category">
+          {% for c in categories %}<option value="{{c}}">{{c}}</option>{% endfor %}
+        </select>
+      </label>
+      <label style="flex:1;min-width:120px;">Class (optional)
+        <select name="room">
+          <option value="">School-wide</option>
+          {% for rm in rooms %}<option value="{{rm.pk}}">{{rm}}</option>{% endfor %}
+        </select>
+      </label>
+      <label style="flex:1;min-width:130px;">Subject (optional)
+        <select name="subject">
+          <option value="">General</option>
+          {% for s in subjects %}<option value="{{s.pk}}">{{s.name}}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit" id="dz-submit">Upload file</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<div class="bar" style="margin-bottom:14px;">
+  <a class="btn {% if tab != 'library' %}secondary{% endif %}" href="?tab=library">Shared Library ({{counts.library}})</a>
+  <a class="btn {% if tab != 'homework' %}secondary{% endif %}" href="?tab=homework">Homework Files ({{counts.homework}})</a>
+  {% if role != "Student" %}
+    <a class="btn {% if tab != 'evidence' %}secondary{% endif %}" href="?tab=evidence">Leave Evidence ({{counts.evidence}})</a>
+  {% endif %}
+</div>
+
+{% if tab == "library" %}
+<div class="panel">
+  <form class="bar" method="get" style="margin:0 0 14px;">
+    <input type="hidden" name="tab" value="library">
+    <input name="q" value="{{q}}" placeholder="Search file title or filename">
+    <select name="category" aria-label="Category">
+      <option value="">All categories</option>
+      {% for c in categories %}<option value="{{c}}" {% if cat == c %}selected{% endif %}>{{c}}</option>{% endfor %}
+    </select>
+    <select name="room" aria-label="Class">
+      <option value="">All classes</option>
+      {% for rm in rooms %}<option value="{{rm.pk}}" {% if room_id == rm.pk|stringformat:"s" %}selected{% endif %}>{{rm}}</option>{% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+    {% if q or cat or room_id %}<a class="btn secondary" href="/uploads/">Reset</a>{% endif %}
+  </form>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>File</th><th>Category</th><th>Scope</th><th>Size</th><th>Uploaded</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for f in files %}
+        <tr>
+          <td>
+            <strong>{{f.title}}</strong>
+            <small>{{f.original_name}}</small>
+          </td>
+          <td><span class="tag">{{f.category}}</span></td>
+          <td>{% if f.room %}{{f.room}}{% else %}School-wide{% endif %}{% if f.subject %} · {{f.subject.name}}{% endif %}</td>
+          <td>{{f.size_label}}</td>
+          <td>{{f.uploaded_by.username}}<small>{{f.created_at|date:"d M Y, H:i"}}</small></td>
+          <td class="links" style="white-space:nowrap;">
+            {% if f.is_image or f.original_name|lower|slice:"-4:" == ".pdf" %}
+              <a href="/uploads/{{f.pk}}/download/?inline=1" target="_blank" rel="noopener">Preview</a>
+            {% endif %}
+            <a href="/uploads/{{f.pk}}/download/">Download</a>
+            {% if role == "Principal" or f.uploaded_by_id == request.user.pk %}
+              <form method="post" action="/uploads/{{f.pk}}/delete/" style="display:inline;" onsubmit="return confirm('Delete this file permanently?');">
+                {% csrf_token %}
+                <button type="submit" class="danger" style="min-height:28px;padding:3px 8px;font-size:12px;">Delete</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">No uploaded files yet.{% if role != "Student" %} Drag &amp; drop a PDF, image, Word, or Excel file above to add the first one!{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "homework" %}
+<div class="panel scroll">
+  <h2>Homework worksheets</h2>
+  <table>
+    <thead><tr><th>Class</th><th>Subject</th><th>Due</th><th>Download</th></tr></thead>
+    <tbody>
+      {% for res in resources %}
+      <tr>
+        <td>{{res.homework.room}}</td>
+        <td>{{res.homework.subject.name}}</td>
+        <td>{{res.homework.due|date:"d M Y"}}</td>
+        <td><a href="/file/resource/{{res.pk}}/">Download worksheet →</a></td>
+      </tr>
+      {% empty %}<tr><td colspan="4">No homework worksheets attached yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="panel scroll">
+  <h2>Student homework submissions</h2>
+  <table>
+    <thead><tr><th>Student</th><th>Class / Subject</th><th>Feedback</th><th>Download</th></tr></thead>
+    <tbody>
+      {% for h in handins %}
+      <tr>
+        <td>{{h.student.name}}</td>
+        <td>{{h.homework.room}} · {{h.homework.subject.name}}</td>
+        <td>{{h.feedback|default:"—"}}</td>
+        <td><a href="/file/submission/{{h.pk}}/">Download hand-in →</a></td>
+      </tr>
+      {% empty %}<tr><td colspan="4">No student submissions yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif tab == "evidence" and role != "Student" %}
+<div class="panel scroll">
+  <h2>Leave supporting documents</h2>
+  <table>
+    <thead><tr><th>Applicant</th><th>Dates</th><th>Kind</th><th>Download</th></tr></thead>
+    <tbody>
+      {% for ev in evidences %}
+      <tr>
+        <td>{% if ev.leave.staff_id %}{{ev.leave.staff.name}}{% elif ev.leave.student_id %}{{ev.leave.student.name}}{% else %}—{% endif %}</td>
+        <td>{{ev.leave.start|date:"d M"}} – {{ev.leave.end|date:"d M Y"}}</td>
+        <td>{{ev.leave.kind}}</td>
+        <td><a href="/file/evidence/{{ev.pk}}/">Download document →</a></td>
+      </tr>
+      {% empty %}<tr><td colspan="4">No leave evidence files uploaded yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<script>
+(() => {
+  const dz = document.getElementById('dropzone');
+  const input = document.getElementById('dz-input');
+  const title = document.getElementById('dz-title');
+  const meta = document.getElementById('dz-meta');
+  if (!dz || !input) return;
+
+  function showFile(file) {
+    if (!file) return;
+    const size = file.size > 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+    title.textContent = file.name;
+    meta.textContent = size + ' · Ready to upload';
+    dz.style.borderColor = '#10b981';
+    dz.style.background = 'rgba(16,185,129,0.08)';
+  }
+
+  dz.addEventListener('click', () => input.click());
+  dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  input.addEventListener('change', () => showFile(input.files[0]));
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dz.style.borderColor = '#4f46e5';
+    dz.style.background = 'rgba(79,70,229,0.12)';
+  }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dz.style.borderColor = '#6366f1';
+    dz.style.background = 'rgba(79,70,229,0.04)';
+  }));
+  dz.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      showFile(file);
+    }
+  });
+})();
+</script>
+{% endblock %}

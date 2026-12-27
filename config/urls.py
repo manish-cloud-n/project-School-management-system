@@ -50,3 +50,23 @@ urlpatterns += study.urls
 from portal import tools
 
 urlpatterns += tools.urls
+
+from portal import assistant
+
+urlpatterns += assistant.urls
+
+from portal import activity
+
+urlpatterns += activity.urls
+
+from portal import enhancements
+
+urlpatterns += enhancements.urls
+
+from portal import uploads
+
+urlpatterns += uploads.urls
+
+from portal import supabase_auth
+
+urlpatterns += supabase_auth.urls

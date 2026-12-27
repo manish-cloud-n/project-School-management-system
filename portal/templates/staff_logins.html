@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">Each teacher has a separate username and password. {{active_count}} of {{total_count}} accounts active.</p>
+  <div class="bar" style="margin:0;">
+    <a class="btn secondary" href="/staff-activity/">Login &amp; logout activity</a>
+    <a class="btn secondary" href="?q={{q|urlencode}}&export=csv">Download usernames CSV</a>
+  </div>
+</div>
+<div class="panel">
+  <p class="sub" style="margin-bottom:14px">Default demo credentials pattern: username <code>&lt;StaffID&gt;</code> (e.g. <code>T001</code>) with password <code>Faculty!&lt;digits&gt;</code> (e.g. <code>Faculty!001</code>). Account <code>T091</code> also keeps demo username <code>teacher</code> / <code>Campus!2026T</code>. Use the form on any row below to assign a custom username or reset password.</p>
+  <form class="bar" method="get">
+    <input name="q" value="{{q}}" placeholder="Search name, staff ID, username or email">
+    <button>Filter</button>
+    {% if q %}<a class="btn secondary" href="/staff-logins/">Clear</a>{% endif %}
+  </form>
+</div>
+<div class="panel scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Staff ID</th>
+        <th>Teacher</th>
+        <th>Subjects</th>
+        <th>Username</th>
+        <th>Status</th>
+        <th>Set custom username &amp; password</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in rows %}
+      <tr>
+        <td><strong>{{t.code}}</strong></td>
+        <td>{{t.name}}<small>{{t.email}}</small></td>
+        <td>{{t.first}}{% if t.second %}, {{t.second}}{% endif %}</td>
+        <td><code>{{t.user.username|default:"—"}}</code></td>
+        <td>{% if t.user and t.user.is_active %}<span class="tag">Active</span>{% else %}<span class="tag warm">Inactive</span>{% endif %}</td>
+        <td>
+          <form method="post" class="bar" style="margin:0;gap:6px;flex-wrap:nowrap">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset_one">
+            <input type="hidden" name="staff_id" value="{{t.pk}}">
+            <input name="username" value="{{t.user.username|default:t.code}}" aria-label="Username for {{t.name}}" style="min-width:105px;max-width:130px;min-height:36px;padding:6px 8px">
+            <input name="password" type="password" placeholder="New password" aria-label="Password for {{t.name}}" style="min-width:125px;max-width:155px;min-height:36px;padding:6px 8px">
+            <button type="submit" style="min-height:36px;padding:6px 12px;font-size:13px">Save</button>
+            <a class="btn secondary" href="/access/staff/{{t.pk}}/" style="min-height:36px;padding:6px 10px;font-size:13px">Full</a>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">No matching teachers found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -30,7 +30,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    "portal",
+    "portal.apps.PortalConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -127,6 +127,16 @@ MAILERS = {
 }
 import os, secrets
 
+# Load optional local .env file (without overriding existing env vars)
+_env_path = BASE_DIR / ".env"
+if _env_path.is_file():
+    for _line in _env_path.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#") or "=" not in _line:
+            continue
+        _k, _v = _line.split("=", 1)
+        os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 DEBUG = os.getenv("DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -137,7 +147,26 @@ if not SECRET_KEY:
     if not path.exists():
         path.write_text(secrets.token_urlsafe(64))
     SECRET_KEY = path.read_text()
-if os.getenv("PGDATABASE"):
+from urllib.parse import urlparse, unquote
+
+_db_url = os.getenv("SUPABASE_DB_URL", "").strip() or os.getenv("DATABASE_URL", "").strip()
+if _db_url:
+    _u = urlparse(_db_url)
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": (_u.path or "/postgres").lstrip("/") or "postgres",
+        "USER": unquote(_u.username or "postgres"),
+        "PASSWORD": unquote(_u.password or ""),
+        "HOST": _u.hostname or "",
+        "PORT": str(_u.port or 5432),
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "sslmode": os.getenv("DB_SSLMODE", "require"),
+            "connect_timeout": 10,
+        },
+    }
+elif os.getenv("PGDATABASE"):
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ["PGDATABASE"],
@@ -145,6 +174,8 @@ if os.getenv("PGDATABASE"):
         "PASSWORD": os.getenv("PGPASSWORD", ""),
         "HOST": os.getenv("PGHOST", "localhost"),
         "PORT": os.getenv("PGPORT", "5432"),
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
     }
 else:
     DATABASES["default"]["OPTIONS"] = {"timeout": 30, "transaction_mode": "IMMEDIATE"}
@@ -173,3 +204,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
 AUTHENTICATION_BACKENDS = ["portal.auth.SchoolBackend"]
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+SUPABASE_DB_URL_SET = bool(os.getenv("SUPABASE_DB_URL", "").strip() or os.getenv("DATABASE_URL", "").strip())

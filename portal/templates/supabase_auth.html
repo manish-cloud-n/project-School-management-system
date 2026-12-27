@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel narrow" style="max-width:480px;margin:2rem auto;">
+  <span class="tag" style="background:rgba(16,185,129,.14);color:#047857;">Supabase Auth · RLS Protected</span>
+  <h2 style="margin-top:10px;">{% if mode == "signup" %}Create your account{% else %}Sign in with Supabase Auth{% endif %}</h2>
+  <p class="sub" style="margin-bottom:16px;">
+    {% if mode == "signup" %}
+      New accounts are assigned the <code>student</code> role automatically by a secure Postgres trigger (roles cannot be escalated by the user).
+    {% else %}
+      Sign in with your Supabase email and password to access protected routes backed by Row-Level Security.
+    {% endif %}
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{next_url}}">
+    {% if mode == "signup" %}
+      <p style="margin-bottom:12px;">
+        <label>Full name
+          <input type="text" name="full_name" maxlength="120" placeholder="Your full name" required>
+        </label>
+      </p>
+    {% endif %}
+    <p style="margin-bottom:12px;">
+      <label>Email address
+        <input type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+      </label>
+    </p>
+    <p style="margin-bottom:14px;">
+      <label>Password
+        <input type="password" name="password" placeholder="{% if mode == 'signup' %}Minimum 8 characters{% else %}Your password{% endif %}" required minlength="{% if mode == 'signup' %}8{% else %}1{% endif %}" autocomplete="{% if mode == 'signup' %}new-password{% else %}current-password{% endif %}">
+      </label>
+    </p>
+    <button type="submit" style="width:100%;">{% if mode == "signup" %}Create account →{% else %}Sign in →{% endif %}</button>
+  </form>
+
+  <div class="bar" style="justify-content:space-between;margin:16px 0 0;font-size:14px;">
+    {% if mode == "signup" %}
+      <a href="/supabase/login/">Already have an account? Sign in</a>
+    {% else %}
+      <a href="/supabase/signup/">Create Supabase account</a>
+    {% endif %}
+    <a href="/accounts/login/">Daybook staff/student login →</a>
+  </div>
+</section>
+{% endblock %}

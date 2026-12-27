@@ -568,3 +568,92 @@ class Resource(m.Model):
 class Evidence(m.Model):
     leave = m.OneToOneField(Leave, on_delete=m.CASCADE)
     file = m.FileField(upload_to="evidence/%Y/%m/")
+
+
+class LoginActivity(m.Model):
+    user = m.ForeignKey(User, on_delete=m.SET_NULL, null=True, blank=True)
+    staff = m.ForeignKey(Staff, on_delete=m.SET_NULL, null=True, blank=True)
+    username = label(150)
+    display_name = label(150, blank=True)
+    role = label(24, blank=True)
+    method = label(20, default="Password", choices=options("Password", "Google"))
+    event = label(12, default="Login", choices=options("Login", "Failed"))
+    login_at = m.DateTimeField(default=timezone.now, db_index=True)
+    logout_at = m.DateTimeField(null=True, blank=True)
+    session_key = label(64, blank=True, db_index=True)
+    ip_address = label(64, blank=True)
+    user_agent = label(240, blank=True)
+
+    class Meta:
+        ordering = ["-login_at", "-pk"]
+        indexes = [
+            m.Index(fields=["role", "-login_at"]),
+            m.Index(fields=["event", "-login_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.username} · {self.role or 'Unknown'} · {self.event} · {self.login_at:%Y-%m-%d %H:%M}"
+
+    @property
+    def duration_minutes(self):
+        if not self.logout_at:
+            return None
+        return max(0, int((self.logout_at - self.login_at).total_seconds() // 60))
+
+
+class CoverRequest(m.Model):
+    lesson = m.ForeignKey(Lesson, on_delete=m.CASCADE)
+    date = m.DateField(db_index=True)
+    period = num(1, 8)
+    substitute = fk(Staff, related_name="cover_requests")
+    requested_by = fk(User, related_name="sent_cover_requests")
+    note = label(240, blank=True)
+    status = label(
+        16, default="Pending", choices=options("Pending", "Accepted", "Declined")
+    )
+    created_at = m.DateTimeField(default=timezone.now)
+    responded_at = m.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [m.Index(fields=["substitute", "status", "-date"])]
+
+    def __str__(self):
+        return f"{self.date} P{self.period} · {self.lesson.room} → {self.substitute.name} ({self.status})"
+
+
+class FileUpload(m.Model):
+    CATEGORIES = options(
+        "Circular",
+        "Study Material",
+        "Worksheet",
+        "Syllabus",
+        "Exam Paper",
+        "Form",
+        "Other",
+    )
+    title = label(160)
+    category = label(24, default="Study Material", choices=CATEGORIES)
+    file = m.FileField(upload_to="uploads/%Y/%m/")
+    original_name = label(200)
+    size_bytes = m.PositiveIntegerField(default=0)
+    room = fk(Room, null=True, blank=True)
+    subject = fk(Subject, null=True, blank=True)
+    uploaded_by = fk(User)
+    created_at = m.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.title} ({self.category})"
+
+    @property
+    def size_label(self):
+        if self.size_bytes >= 1024 * 1024:
+            return f"{self.size_bytes / (1024 * 1024):.1f} MB"
+        return f"{max(1, round(self.size_bytes / 1024))} KB"
+
+    @property
+    def is_image(self):
+        return self.original_name.lower().endswith((".png", ".jpg", ".jpeg"))

@@ -1,10 +1,290 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{title}} · {{school.name|default:'Daybook'}}</title><link rel="stylesheet" href="/static/bootstrap.min.css"><link rel="stylesheet" href="/static/app.css"></head><body><a class="visually-hidden-focusable" href="#main">Skip to content</a>
-<header><div class="wrap top"><a class="brand" href="/">{% if school.logo %}<img src="/photo/school/{{school.pk}}/" alt="">{% else %}<span class="emblem" aria-hidden="true"></span>{% endif %}{{school.name|default:"Daybook"}}</a>
-<nav><button type="button" class="utility" id="language">தமிழ்</button><button type="button" class="utility" id="theme">Dark mode</button>{% if role %}<a href="/tools/">Search</a><a href="/alerts/" aria-label="Notifications">🔔 <span id="bell"></span></a><a href="/desk/">My day</a><details><summary>{{request.user.profile.display|default:request.user.username}}</summary><div><a class="d-block mb-2" href="/account/">My account</a><a class="d-block mb-2" href="/accounts/email/">Recovery email</a><a href="/accounts/password_change/">Change password</a><form method="post" action="/accounts/logout/">{% csrf_token %}<button>Sign out</button></form></div></details>{% else %}<a href="/table/">Timetable</a><a class="btn" href="/accounts/login/">Sign in</a>{% endif %}</nav></div>
-{% if role %}<button class="menu-toggle secondary" type="button" aria-expanded="false" aria-controls="menu">School menu</button><div class="wrap menu" id="menu"><a href="/table/">Timetable</a>{% if role == "Parent" %}<a href="/family/">My child</a><a href="/fees/">Fees</a>{% else %}<a href="/quizzes/">Quizzes</a>{% if role != "Student" %}<a href="/support/">Student support</a><a href="/studio/">Generate</a><a href="/data/students/">Students</a><a href="/cover/">Substitutions</a><a href="/workload/">Workload</a>{% endif %}{% if role == "Principal" %}<a href="/data/staff/">Staff</a><a href="/attendance/staff/">Staff attendance</a><a href="/parents/">Parents</a><a href="/setup/">Setup</a>{% endif %}<a href="/attendance/students/">{% if role == "Student" %}My attendance{% else %}Student attendance{% endif %}</a><a href="/leave/">Leave</a><a href="/data/homework/">Homework</a><a href="/data/marks/">Marks</a><a href="/data/exams/">Exams</a><a href="/data/calendar/">Calendar</a><a href="/data/notices/">Notices</a>{% if role != "Staff" %}<a href="/fees/">Fees</a>{% endif %}{% endif %}</div>{% endif %}{% if role %}<div class="wrap shortcuts"><a href="/account/">My account</a><a href="/feedback/">Feedback</a><a href="/tools/">Assistant</a><a href="/alerts/">Notifications</a><a href="/work/">Homework files</a><a href="/progress/">Progress</a><a href="/identity/">ID cards</a>
-{% if role == "Principal" %}<a href="/overview/">School overview</a>{% endif %}
-{% if role == "Staff" or role == "Parent" %}<a href="/messages/">Messages</a>{% endif %}
-{% if role == "Staff" %}<a href="/teaching/">Teaching calendar</a>{% endif %}
-{% if role == "Staff" or role == "Principal" %}<a href="/plans/">Lesson plans</a><a href="/paper/">Question papers</a>{% endif %}</div>{% endif %}</header>
-<main id="main" class="wrap">{% for msg in messages %}<div role="status" class="alert {% if msg.tags == 'error' %}alert-danger{% else %}alert-info{% endif %}">{{msg}}</div>{% endfor %}
-{% if title != "School home" %}<h1>{{title}}</h1>{% endif %}{% block content %}{% endblock %}</main><footer class="wrap">{{school.name|default:"Daybook"}} &nbsp; / &nbsp; School portal</footer><script src="/static/app.js" defer></script><script src="/static/plus.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{title}} · {{school.name|default:'Daybook'}}</title>
+  {% block head_extra %}{% endblock %}
+  <link rel="stylesheet" href="/static/bootstrap.min.css">
+  {% block app_styles %}
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/portal-nav.css">
+  {% endblock %}
+  <link rel="stylesheet" href="/static/assistant.css">
+  {% block styles_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="visually-hidden-focusable" href="#main">Skip to content</a>
+
+  {% block site_header %}
+  <header class="pn-header">
+    <div class="pn-inner">
+      <a class="pn-brand" href="/">
+        <span class="pn-brand-logo" aria-hidden="true">
+          {% if school.logo %}<img src="/photo/school/{{school.pk}}/" alt="">{% endif %}
+        </span>
+        <span class="pn-brand-text">
+          <strong>{{school.name|default:"Daybook"}}</strong>
+          {% if role %}<small>{{role}} portal</small>{% else %}<small>School portal</small>{% endif %}
+        </span>
+      </a>
+
+      {% if role %}
+      <nav class="pn-nav" aria-label="Portal navigation">
+        <a class="pn-link" href="/desk/">My day</a>
+
+        <div class="pn-drop">
+          <button type="button" class="pn-drop-btn" aria-expanded="false">
+            Timetable
+            <svg class="pn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="pn-panel">
+            <a href="/table/">Weekly timetable</a>
+            {% if role != "Student" %}
+              <a href="/studio/">Generate timetable</a>
+              <a href="/cover/">Substitutions</a>
+              <a href="/cover-requests/">Cover requests</a>
+              <a href="/workload/">Workload</a>
+            {% endif %}
+            {% if role == "Staff" %}
+              <a href="/teaching/">Teaching calendar</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="pn-drop">
+          <button type="button" class="pn-drop-btn" aria-expanded="false">
+            Attendance
+            <svg class="pn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="pn-panel">
+            <a href="/attendance/students/">{% if role == "Student" %}My attendance{% else %}Student attendance{% endif %}</a>
+            {% if role == "Principal" %}
+              <a href="/attendance/staff/">Staff attendance</a>
+            {% endif %}
+            <a href="/leave/">Leave requests</a>
+          </div>
+        </div>
+
+        <div class="pn-drop">
+          <button type="button" class="pn-drop-btn" aria-expanded="false">
+            Academics
+            <svg class="pn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="pn-panel">
+            <a href="/data/homework/">Homework</a>
+            <a href="/work/">Homework files</a>
+            <a href="/uploads/">File uploads</a>
+            <a href="/quizzes/">Quizzes</a>
+            <a href="/data/marks/">Marks</a>
+            <a href="/data/exams/">Exams</a>
+            <a href="/progress/">Progress report</a>
+            {% if role != "Student" %}
+              <div class="pn-sep"></div>
+              <a href="/support/">Student support</a>
+              <a href="/plans/">Lesson plans</a>
+              <a href="/paper/">Question papers</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="pn-drop">
+          <button type="button" class="pn-drop-btn" aria-expanded="false">
+            Campus
+            <svg class="pn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="pn-panel">
+            {% if role == "Principal" %}
+              <span class="pn-group-label">Administration</span>
+              <a href="/overview/">School overview</a>
+              <a href="/analytics/">Analytics</a>
+              <a href="/morning-brief/">Morning brief</a>
+              <a href="/data/staff/">Staff directory</a>
+              <a href="/staff-logins/">Teacher logins</a>
+              <a href="/staff-activity/">Login activity</a>
+              <a href="/database/">Supabase / DB</a>
+              <a href="/db-backup/">SQLite backups</a>
+              <a href="/data/students/">Students</a>
+              <a href="/fees/">Fee ledger</a>
+              <a href="/setup/">Setup &amp; backup</a>
+              <div class="pn-sep"></div>
+            {% elif role == "Staff" %}
+              <a href="/analytics/">Analytics</a>
+              <a href="/data/students/">Students</a>
+              <a href="/messages/">Messages</a>
+            {% else %}
+              <a href="/fees/">Fees &amp; receipts</a>
+            {% endif %}
+            <a href="/data/calendar/">Calendar</a>
+            <a href="/data/notices/">Notices</a>
+            <a href="/identity/">ID cards</a>
+            <a href="/feedback/">Feedback</a>
+            <a href="/supabase/protected/">Supabase Auth</a>
+            <a href="/tools/">Search &amp; tools</a>
+          </div>
+        </div>
+      </nav>
+      {% endif %}
+
+      <div class="pn-utils">
+        <button type="button" class="pn-pill-btn pn-hide-tablet" id="language" aria-label="Toggle language">தமிழ்</button>
+        <button type="button" class="pn-pill-btn pn-hide-tablet" id="theme" aria-label="Toggle theme">Dark mode</button>
+
+        {% if role %}
+          <a class="pn-icon-btn" href="/tools/" title="Search & tools" aria-label="Search & tools">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </a>
+          <a class="pn-icon-btn" href="/alerts/" title="Notifications" aria-label="Notifications">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="bell"></span>
+          </a>
+
+          <div class="pn-drop">
+            <button type="button" class="pn-user-btn" aria-expanded="false" aria-label="Account menu">
+              <span class="pn-avatar" aria-hidden="true">{{request.user.username|slice:":1"}}</span>
+              <span class="pn-hide-tablet">{{request.user.profile.display|default:request.user.username}}</span>
+              <svg class="pn-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="pn-panel align-right">
+              <span class="pn-group-label">{{role}} account</span>
+              <a href="/account/">My account</a>
+              <a href="/accounts/email/">Recovery email</a>
+              <a href="/accounts/password_change/">Change password</a>
+              <div class="pn-sep"></div>
+              <form method="post" action="/accounts/logout/">
+                {% csrf_token %}
+                <button type="submit" class="pn-logout">Sign out</button>
+              </form>
+            </div>
+          </div>
+
+          <button type="button" class="pn-burger" id="pn-burger" aria-expanded="false" aria-controls="pn-mobile" aria-label="Toggle menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+        {% else %}
+          <a class="pn-link" href="/table/">Timetable</a>
+          <a class="pn-signin-btn" href="/accounts/login/">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if role %}
+    <div class="pn-mobile" id="pn-mobile">
+      <div class="pn-mobile-grid">
+        <span class="pn-mobile-title">Core</span>
+        <a href="/desk/">My day</a>
+        <a href="/table/">Timetable</a>
+        <a href="/attendance/students/">{% if role == "Student" %}My attendance{% else %}Student attendance{% endif %}</a>
+        {% if role == "Principal" %}<a href="/attendance/staff/">Staff attendance</a>{% endif %}
+        <a href="/leave/">Leave</a>
+        <a href="/alerts/">Notifications</a>
+
+        <span class="pn-mobile-title">Academics</span>
+        <a href="/data/homework/">Homework</a>
+        <a href="/work/">Homework files</a>
+        <a href="/uploads/">File uploads</a>
+        <a href="/quizzes/">Quizzes</a>
+        <a href="/data/marks/">Marks</a>
+        <a href="/data/exams/">Exams</a>
+        <a href="/progress/">Progress</a>
+        {% if role != "Student" %}
+          <a href="/support/">Student support</a>
+          <a href="/plans/">Lesson plans</a>
+          <a href="/paper/">Question papers</a>
+        {% endif %}
+
+        <span class="pn-mobile-title">Campus</span>
+        {% if role == "Principal" %}
+          <a href="/overview/">School overview</a>
+          <a href="/analytics/">Analytics</a>
+          <a href="/morning-brief/">Morning brief</a>
+          <a href="/studio/">Generate</a>
+          <a href="/cover/">Substitutions</a>
+          <a href="/cover-requests/">Cover requests</a>
+          <a href="/workload/">Workload</a>
+          <a href="/data/staff/">Staff</a>
+          <a href="/staff-logins/">Teacher logins</a>
+          <a href="/staff-activity/">Login activity</a>
+          <a href="/database/">Supabase / DB</a>
+          <a href="/db-backup/">SQLite backups</a>
+          <a href="/data/students/">Students</a>
+          <a href="/fees/">Fee ledger</a>
+          <a href="/setup/">Setup</a>
+        {% elif role == "Staff" %}
+          <a href="/analytics/">Analytics</a>
+          <a href="/studio/">Generate</a>
+          <a href="/cover/">Substitutions</a>
+          <a href="/cover-requests/">Cover requests</a>
+          <a href="/workload/">Workload</a>
+          <a href="/teaching/">Teaching calendar</a>
+          <a href="/data/students/">Students</a>
+          <a href="/messages/">Messages</a>
+        {% else %}
+          <a href="/fees/">Fees &amp; receipts</a>
+        {% endif %}
+        <a href="/data/calendar/">Calendar</a>
+        <a href="/data/notices/">Notices</a>
+        <a href="/identity/">ID cards</a>
+        <a href="/feedback/">Feedback</a>
+        <a href="/tools/">Search &amp; tools</a>
+      </div>
+    </div>
+    {% endif %}
+  </header>
+  {% endblock %}
+
+  {% block site_main %}
+  <main id="main" class="wrap">
+    {% for msg in messages %}
+      <div role="status" class="alert {% if msg.tags == 'error' %}alert-danger{% else %}alert-info{% endif %}">{{msg}}</div>
+    {% endfor %}
+    {% if title != "School home" %}<h1>{{title}}</h1>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  {% block site_footer %}
+  <footer class="wrap">{{school.name|default:"Daybook"}} &nbsp; / &nbsp; School portal</footer>
+  {% endblock %}
+
+  <!-- Floating Role-Aware Robot Chatbot -->
+  <div class="dba-root" id="dba-root" data-user="{{request.user.username|default:'guest'}}" data-role="{{role|default:'guest'}}" data-csrf="{{csrf_token}}">
+    <div class="dba-panel" id="dba-panel" role="dialog" aria-label="Daybook Assistant" aria-hidden="true">
+      <div class="dba-head">
+        <div class="dba-head-left">
+          <img class="dba-head-avatar" src="/static/chatbot-avatar.png" alt="Daybook Assistant">
+          <div class="dba-head-info">
+            <strong id="dba-title">{% if role == "Principal" %}Principal Assistant{% elif role == "Staff" %}Teacher Assistant{% elif role == "Student" %}Student Assistant{% else %}Daybook Guide{% endif %}</strong>
+            <small id="dba-sub">{% if role %}{{role}} mode · Live campus queries{% else %}Public mode · Timetables &amp; notices{% endif %}</small>
+          </div>
+        </div>
+        <div class="dba-head-btns">
+          <button type="button" class="dba-hbtn" id="dba-clear" title="Clear conversation" aria-label="Clear conversation">↺</button>
+          <button type="button" class="dba-hbtn" id="dba-close" title="Close assistant" aria-label="Close assistant">×</button>
+        </div>
+      </div>
+
+      <div class="dba-body" id="dba-body" aria-live="polite"></div>
+      <div class="dba-chips" id="dba-chips" aria-label="Quick questions"></div>
+
+      <form class="dba-form" id="dba-form">
+        <input id="dba-input" type="text" placeholder="Ask about {% if role == 'Principal' %}leave, attendance, fees, staff…{% elif role == 'Staff' %}today's classes, cover, leave…{% elif role == 'Student' %}timetable, homework, marks…{% else %}Class 10A, bell schedule, login…{% endif %}" autocomplete="off" maxlength="280">
+        <button type="submit" class="dba-send" aria-label="Send message">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </div>
+
+    <button type="button" class="dba-launcher" id="dba-launcher" aria-expanded="false" aria-controls="dba-panel" aria-label="Open Daybook Assistant">
+      <img src="/static/chatbot-avatar.png" alt="Open chatbot">
+    </button>
+    <span class="dba-tooltip" aria-hidden="true">Ask {% if role == "Principal" %}Principal{% elif role == "Staff" %}Teacher{% else %}Daybook{% endif %} Assistant</span>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+  <script src="/static/plus.js" defer></script>
+  <script src="/static/portal-nav.js" defer></script>
+  <script src="/static/assistant.js" defer></script>
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

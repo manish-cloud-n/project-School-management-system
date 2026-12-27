@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">WAL-safe online SQLite backups via Python <code>sqlite3.backup()</code> — safe even while multiple users are active. Live DB size: <strong>{{db_size_kb}} KB</strong>.</p>
+  <form method="post" style="margin:0;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <button type="submit" {% if not is_sqlite %}disabled{% endif %}>+ Create SQLite backup now</button>
+  </form>
+</div>
+
+<div class="panel scroll">
+  <table>
+    <thead><tr><th>Backup file</th><th>Size</th><th>Created</th><th>Download</th></tr></thead>
+    <tbody>
+      {% for b in backups %}
+      <tr>
+        <td><code>{{b.name}}</code></td>
+        <td>{{b.size_kb}} KB</td>
+        <td>{{b.modified|date:"d M Y, H:i:s"}}</td>
+        <td><a class="btn secondary" style="min-height:34px;padding:5px 12px;font-size:13px;" href="?download={{b.name|urlencode}}">Download</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4">No backups saved yet. Click <strong>Create SQLite backup now</strong> above to snapshot <code>db.sqlite3</code> safely.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="sub">Backups are saved locally inside <code>{{backup_dir}}</code> (excluded from Git and never publicly served).</p>
+{% endblock %}

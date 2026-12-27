@@ -1,0 +1,106 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">All login, logout, and failed sign-in records stored persistently in SQLite ({{total_records}} total entries).</p>
+  <div class="bar" style="margin:0;">
+    <a class="btn secondary" href="/staff-logins/">Teacher logins</a>
+    <a class="btn secondary" href="?{{params}}&export=csv">Export CSV</a>
+  </div>
+</div>
+
+<div class="stats" style="margin-bottom:20px;">
+  <a class="panel" href="?state=online">Currently online<strong>{{stats.online}}</strong></a>
+  <a class="panel" href="?date={{today|date:'Y-m-d'}}">Logins today<strong>{{stats.logins_today}}</strong></a>
+  <a class="panel" href="?state=logged_out">Logouts today<strong>{{stats.logouts_today}}</strong></a>
+  <a class="panel" href="?state=failed">Failed (7 days)<strong>{{stats.failed_7d}}</strong></a>
+</div>
+
+{% if alerts.by_user or alerts.by_ip %}
+<div class="panel" style="border-left:5px solid #dc2626;background:#fef2f2;">
+  <strong style="color:#991b1b;">Security alert: {{alerts.threshold}}+ failed logins in the last {{alerts.window}} minutes</strong>
+  <p style="margin:6px 0 0;color:#7f1d1d;">
+    {% for u in alerts.by_user %}Username <code>{{u.username}}</code> ({{u.hits}}) · {% endfor %}
+    {% for i in alerts.by_ip %}IP <code>{{i.ip_address}}</code> ({{i.hits}}) · {% endfor %}
+  </p>
+</div>
+{% endif %}
+
+<div class="panel">
+  <form class="bar" method="get" style="margin:0;">
+    <label>Search
+      <input name="q" value="{{q}}" placeholder="Name, username, staff ID or IP">
+    </label>
+    <label>Role
+      <select name="role">
+        <option value="">All roles</option>
+        <option value="Staff" {% if role_filter == "Staff" %}selected{% endif %}>Staff / Teachers</option>
+        <option value="Principal" {% if role_filter == "Principal" %}selected{% endif %}>Principal</option>
+        <option value="Student" {% if role_filter == "Student" %}selected{% endif %}>Student</option>
+      </select>
+    </label>
+    <label>Status
+      <select name="state">
+        <option value="">All events</option>
+        <option value="online" {% if state_filter == "online" %}selected{% endif %}>Online / Active</option>
+        <option value="logged_out" {% if state_filter == "logged_out" %}selected{% endif %}>Logged out</option>
+        <option value="failed" {% if state_filter == "failed" %}selected{% endif %}>Failed attempts</option>
+      </select>
+    </label>
+    <label>Date
+      <input type="date" name="date" value="{{date_filter}}">
+    </label>
+    <button type="submit">Filter</button>
+    {% if q or role_filter or state_filter or date_filter %}
+      <a class="btn secondary" href="/staff-activity/">Reset</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="panel scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>User / Staff</th>
+        <th>Role</th>
+        <th>Method</th>
+        <th>Login time</th>
+        <th>Logout time</th>
+        <th>Duration</th>
+        <th>Status</th>
+        <th>IP address</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <strong>{{row.display_name|default:row.username}}</strong>
+          <small><code>{{row.username}}</code>{% if row.staff %} · {{row.staff.code}}{% endif %}</small>
+        </td>
+        <td>{{row.role|default:"—"}}</td>
+        <td><span class="tag {% if row.method == 'Google' %}warm{% endif %}">{{row.method}}</span></td>
+        <td>{{row.login_at|date:"d M Y, H:i:s"}}</td>
+        <td>{% if row.logout_at %}{{row.logout_at|date:"d M Y, H:i:s"}}{% elif row.event == "Failed" %}—{% else %}<small>Active / pending</small>{% endif %}</td>
+        <td>{% if row.duration_minutes is not None %}{{row.duration_minutes}} min{% else %}—{% endif %}</td>
+        <td>
+          {% if row.event == "Failed" %}
+            <span class="tag" style="background:#fee2e2;color:#991b1b;">Failed</span>
+          {% elif row.is_online %}
+            <span class="tag" style="background:#dcfce7;color:#166534;">● Online</span>
+          {% else %}
+            <span class="tag" style="background:#e2e8f0;color:#334155;">Logged out</span>
+          {% endif %}
+        </td>
+        <td><code>{{row.ip_address|default:"—"}}</code></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8">No login or logout records match this filter yet. Sign in as any teacher, principal, or student to see entries recorded automatically in SQLite.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p>{{rows.paginator.count}} records · Page {{rows.number}} of {{rows.paginator.num_pages}}
+  {% if rows.has_previous %} <a href="?{{params}}&page={{rows.previous_page_number}}">Previous</a>{% endif %}
+  {% if rows.has_next %} <a href="?{{params}}&page={{rows.next_page_number}}">Next</a>{% endif %}
+</p>
+{% endblock %}

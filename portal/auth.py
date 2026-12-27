@@ -3,9 +3,11 @@ from .core import role
 
 
 class SchoolBackend(ModelBackend):
-    """Reject stale or ineligible student accounts even outside the profile form."""
+    """Allow Principal, Staff, and eligible Student logins only (Parent login disabled)."""
 
     def user_can_authenticate(self, user):
+        if hasattr(user, "guardian") and not user.is_superuser and not hasattr(user, "staff"):
+            return False
         return super().user_can_authenticate(user) and bool(role(user))
 
     def authenticate(self, request, username=None, password=None, **kwargs):

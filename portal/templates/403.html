@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="panel narrow" style="text-align:center;padding:3rem 2rem;margin:2rem auto;">
+  <span class="tag warm">403 · Access restricted</span>
+  <h2 style="margin-top:1rem;">You don't have permission for this page.</h2>
+  <p class="sub" style="margin:0.75rem auto 1.5rem;max-width:460px;">This area is restricted to authorized school roles. Return to your dashboard or sign in with an eligible account.</p>
+  <div class="bar" style="justify-content:center;margin:0;">
+    <a class="btn" href="{% if role %}/desk/{% else %}/accounts/login/{% endif %}">{% if role %}Back to dashboard{% else %}Sign in{% endif %}</a>
+    <a class="btn secondary" href="/">Go home</a>
+  </div>
+</div>
+{% endblock %}

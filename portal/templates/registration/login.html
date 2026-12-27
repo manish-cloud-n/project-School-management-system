@@ -1,6 +1,58 @@
-{% extends "base.html" %}{% block content %}
-<section class="welcome panel"><div class="campus-login"><span>School portal</span></div><div class="signin">
-{% if school.logo %}<img class="custom-logo" src="/photo/school/{{school.pk}}/" alt="{{school.name}}">{% else %}<div role="img" aria-label="Green Field School" class="school-mark"></div>{% endif %}
-<h2>Welcome back</h2><p>Enter your username or unique registered email and your Daybook password.</p>
-<form method="post">{% csrf_token %}{{form.as_p}}<button>Sign in →</button></form>
-<p class="mt-3"><a href="/accounts/password_reset/">Forgot password?</a></p></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block content %}
+<section class="welcome panel login-shell">
+  <div class="campus-login" style="background:linear-gradient(0deg,rgba(15,23,42,.82),rgba(15,23,42,.18) 55%),url(/static/campus-gate.jpg) center/cover">
+    <div>
+      <small style="color:#a5f3fc;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase">Daybook School Portal</small>
+      <span style="display:block;margin-top:6px">{{ school.name|default:"School portal" }}</span>
+    </div>
+  </div>
+  <div class="signin">
+    {% if school.logo %}
+      <img class="custom-logo" src="/photo/school/{{school.pk}}/" alt="{{school.name}}">
+    {% else %}
+      <div role="img" aria-label="{{school.name|default:'Daybook'}}" class="school-mark"></div>
+    {% endif %}
+    <h2>Welcome back</h2>
+    <p class="sub" style="margin-bottom:14px">Select your role to sign in with your own separate username and password.</p>
+
+    <div class="role-tabs" role="tablist" aria-label="Account type" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px">
+      <button type="button" class="utility role-tab" data-hint="Principal account — username: principal" data-placeholder="e.g. principal" aria-selected="true" style="font-weight:700">Principal</button>
+      <button type="button" class="utility role-tab" data-hint="Teacher account — use your unique Staff ID (e.g. T001–T120) or 'teacher' and your separate password." data-placeholder="e.g. T001 or teacher" aria-selected="false" style="font-weight:700">Teacher</button>
+      <button type="button" class="utility role-tab" data-hint="Student account — eligible Standards 10–12 students only." data-placeholder="e.g. student" aria-selected="false" style="font-weight:700">Student</button>
+    </div>
+    <p id="role-hint" class="tag" style="display:block;margin-bottom:14px;font-weight:500">Principal account — username: principal</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {{form.as_p}}
+      <button type="submit">Sign in →</button>
+    </form>
+    <p class="mt-3"><a href="/accounts/password_reset/">Forgot password?</a></p>
+    <p class="sub" style="margin-top:10px;font-size:13px;">Or use <a href="/supabase/login/">Supabase Auth (email &amp; password) →</a></p>
+  </div>
+</section>
+<script>
+(() => {
+  const tabs = [...document.querySelectorAll('.role-tab')];
+  const hint = document.getElementById('role-hint');
+  const input = document.getElementById('id_username');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => {
+        const active = t === tab;
+        t.setAttribute('aria-selected', String(active));
+        t.style.background = active ? 'var(--teal)' : '';
+        t.style.color = active ? '#fff' : '';
+      });
+      if (hint) hint.textContent = tab.dataset.hint;
+      if (input) {
+        input.placeholder = tab.dataset.placeholder;
+        input.focus();
+      }
+    });
+  });
+  tabs[0]?.click();
+})();
+</script>
+{% endblock %}

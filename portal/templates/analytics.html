@@ -1,0 +1,113 @@
+{% extends 'base.html' %}{% block content %}
+<div class="intro">
+  <p class="sub">Live SQLite analytics across attendance, leave, workload, quizzes{% if role == "Principal" %}, fees, and login activity{% endif %}.</p>
+  <div class="bar" style="margin:0;">
+    {% if role == "Principal" %}<a class="btn" href="/morning-brief/">Morning brief →</a><a class="btn secondary" href="/db-backup/">SQLite backups</a>{% endif %}
+    <button type="button" class="secondary" onclick="print()">Print</button>
+  </div>
+</div>
+
+{% if alerts and alerts.by_user or alerts and alerts.by_ip %}
+<div class="panel" style="border-left:5px solid #dc2626;background:#fef2f2;">
+  <strong style="color:#991b1b;">Security alert: Repeated failed sign-in attempts (last {{alerts.window}} min)</strong>
+  <p style="margin:6px 0 0;color:#7f1d1d;">
+    {% for u in alerts.by_user %}Username <code>{{u.username}}</code> ({{u.hits}} failed) · {% endfor %}
+    {% for i in alerts.by_ip %}IP <code>{{i.ip_address}}</code> ({{i.hits}} failed) · {% endfor %}
+    <a href="/staff-activity/?state=failed">Inspect logs →</a>
+  </p>
+</div>
+{% endif %}
+
+<div class="stats" style="margin-bottom:20px;">
+  <a class="panel" href="/data/students/">Active students<strong>{{total_students}}</strong></a>
+  <a class="panel" href="/attendance/students/">Overall attendance<strong>{{att_pct}}%</strong></a>
+  <a class="panel" href="/leave/">Pending leave<strong>{{leave_counts.Pending}}</strong></a>
+  <a class="panel" href="/cover-requests/">Pending cover reqs<strong>{{cover_pending}}</strong></a>
+</div>
+
+<div class="columns">
+  <section class="panel">
+    <h2>Today's AM / PM register progress</h2>
+    <div class="progress-row"><b>AM</b><progress max="100" value="{{am_pct}}"></progress><span>{{am_total}} / {{total_students}}</span></div>
+    <div class="progress-row"><b>PM</b><progress max="100" value="{{pm_pct}}"></progress><span>{{pm_total}} / {{total_students}}</span></div>
+    <hr>
+    <h2>Leave requests by status</h2>
+    {% for label,count in leave_counts.items %}
+      <div class="progress-row" style="grid-template-columns:86px 1fr 48px;">
+        <b>{{label}}</b>
+        <progress max="{{leave_max}}" value="{{count}}"></progress>
+        <span>{{count}}</span>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Top teacher workloads{% if v %} (Week #{{v.pk}}){% endif %}</h2>
+    {% for bar in workload_bars %}
+      <div style="margin:10px 0;">
+        <div class="pair" style="padding:0 0 4px;border:0;font-size:13px;">
+          <strong>{{bar.label}}</strong><span>{{bar.used}} / {{bar.cap}} periods</span>
+        </div>
+        <div style="height:10px;border-radius:999px;background:var(--line);overflow:hidden;">
+          <div style="height:100%;width:{{bar.pct}}%;background:linear-gradient(90deg,#4f46e5,#06b6d4);border-radius:999px;"></div>
+        </div>
+      </div>
+    {% empty %}
+      <p class="sub">No published timetable lessons found yet.</p>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="columns">
+  <section class="panel">
+    <h2>Quiz averages by subject</h2>
+    {% for q in quiz_bars %}
+      <div style="margin:12px 0;">
+        <div class="pair" style="padding:0 0 4px;border:0;font-size:13px;">
+          <strong>{{q.subject}} ({{q.attempts}} attempts)</strong><span>{{q.pct}}%</span>
+        </div>
+        <div style="height:10px;border-radius:999px;background:var(--line);overflow:hidden;">
+          <div style="height:100%;width:{{q.pct}}%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:999px;"></div>
+        </div>
+      </div>
+    {% empty %}
+      <p class="sub">No student quiz attempts recorded yet.</p>
+    {% endfor %}
+  </section>
+
+  {% if fee_data %}
+  <section class="panel">
+    <h2>Fee collection summary</h2>
+    <div class="pair"><span>Total charged</span><strong>₹{{fee_data.charged|floatformat:2}}</strong></div>
+    <div class="pair"><span>Total collected</span><strong class="good">₹{{fee_data.paid|floatformat:2}}</strong></div>
+    <div class="pair"><span>Pending balance</span><strong>₹{{fee_data.balance|floatformat:2}}</strong></div>
+    <div style="margin-top:14px;">
+      <div class="pair" style="padding:0 0 5px;border:0;font-size:13px;"><span>Collection rate</span><span>{{fee_data.pct}}%</span></div>
+      <div style="height:12px;border-radius:999px;background:var(--line);overflow:hidden;">
+        <div style="height:100%;width:{{fee_data.pct}}%;background:linear-gradient(90deg,#10b981,#06b6d4);border-radius:999px;"></div>
+      </div>
+    </div>
+    <p style="margin-top:12px;"><a href="/fees/">Open fee ledger →</a></p>
+  </section>
+  {% endif %}
+</div>
+
+{% if login_trend %}
+<section class="panel">
+  <h2>7-day login &amp; failed-attempt trend (SQLite)</h2>
+  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:170px;padding-top:16px;">
+    {% for d in login_trend %}
+    <div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;gap:4px;">
+      <small style="font-size:11px;">{{d.logins}}{% if d.fails %}/<span style="color:#dc2626">{{d.fails}}</span>{% endif %}</small>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:110px;width:100%;justify-content:center;">
+        <div title="{{d.logins}} logins" style="width:16px;min-height:4px;height:{{d.login_pct}}%;background:#4f46e5;border-radius:6px 6px 0 0;"></div>
+        {% if d.fails %}<div title="{{d.fails}} failed" style="width:10px;min-height:4px;height:{{d.fail_pct}}%;background:#ef4444;border-radius:6px 6px 0 0;"></div>{% endif %}
+      </div>
+      <small style="font-size:11px;">{{d.day}}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="sub" style="margin-top:10px;">Indigo = successful logins · Red = failed attempts. <a href="/staff-activity/">Open full log →</a></p>
+</section>
+{% endif %}
+{% endblock %}

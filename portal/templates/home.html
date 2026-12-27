@@ -1,11 +1,921 @@
-{% extends 'base.html' %}{% block content %}
-<section class="hero"><div><span class="eyebrow">SCHOOL PORTAL &nbsp; / &nbsp; {{today|date:"D, j M Y"}}</span><h1>{{school.name|default:'Welcome to Daybook'}}</h1><p>Class timetables, school notices and upcoming events.</p><a href="{% if role %}/desk/{% else %}/accounts/login/{% endif %}" class="btn">{% if role %}Open dashboard{% else %}Sign in to your portal{% endif %} →</a></div>
-<img class="campus" src="/static/campus.webp" alt="School campus"></section>
-<div id="home-guide"></div><script type="module" src="/static/home-enhancement/home.js"></script>
-<div class="columns"><div><section class="panel"><h2>Find a timetable</h2>{% if v %}<p class="tag">Published · Week of {{v.monday|date:"j F Y"}}</p>
-{% if role == "Student" %}<p><a class="btn" href="/table/">View my timetable</a></p>{% else %}<form class="finder"><div class="bar"><label>Standard<select name="standard"><option value="">All</option>{% for x in standards %}<option value="{{x.pk}}" {% if g == x.pk|stringformat:"s" %}selected{% endif %}>{{x}}</option>{% endfor %}</select></label>
-<label>Section<select name="section"><option value="">All</option>{% for x in sections %}<option value="{{x.pk}}" {% if sec == x.pk|stringformat:"s" %}selected{% endif %}>{{x}}</option>{% endfor %}</select></label><button name="view" value="1">View class →</button></div>
-{% if request.GET.view %}<p>Choose both standard and section.</p>{% endif %}<hr><div class="bar"><label>Teacher name<input name="q" placeholder="Search by name or class" value="{{q}}"></label><button class="secondary" name="lookup" value="1">Find teachers</button></div></form>
-{% if request.GET.lookup %}<div class="results">{% for t in results %}<a href="/table/{{v.pk}}/?mode=teacher&teacher={{t.pk}}">{{t.name}} →</a>{% empty %}No matches.{% endfor %}</div>{% endif %}{% endif %}{% else %}Timetables will appear here once published.{% endif %}</section>
-<section class="panel"><h2>Coming up</h2>{% for e in events %}<p><b>{{e.date|date:"d M"}}</b> &nbsp; {{e.title}} {% if e.holiday %} · Holiday{% endif %}</p>{% empty %}No upcoming events.{% endfor %}</section></div>
-<section class="panel"><h2>Notice board</h2>{% for n in notices %}<article><span class="tag {% if n.announcement %}warm{% endif %}">{% if n.announcement %}Announcement{% else %}Notice{% endif %} · {{n.posted|date:"j M"}}</span><h3>{{n.title}}</h3>{{n.body|linebreaksbr}}</article>{% empty %}No notices yet.{% endfor %}</section></div>{% endblock %}
+{% extends 'base.html' %}
+
+{% block head_extra %}
+<meta name="description" content="{{ school.name|default:'Daybook' }} — modern school portal for weekly timetables, attendance, leave cover, homework, quizzes, notices, and family updates.">
+<meta property="og:title" content="{{ school.name|default:'Daybook' }} · School Portal">
+<meta property="og:description" content="Class timetables, live attendance, notices, events, and role-based dashboards in one calm, connected school workspace.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script>
+  try {
+    const saved = localStorage.getItem('daybook-theme');
+    if (saved === 'dark' || saved === 'light') {
+      document.documentElement.dataset.theme = saved;
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.dataset.theme = 'dark';
+    } else {
+      document.documentElement.dataset.theme = 'light';
+    }
+  } catch (e) {}
+</script>
+{% endblock %}
+
+{% block app_styles %}{% endblock %}
+{% block styles_extra %}
+<link rel="stylesheet" href="/static/home.css">
+{% endblock %}
+
+{% block body_class %}home-page{% endblock %}
+
+{% block site_header %}
+<div class="db-progress" aria-hidden="true"><span id="db-progress-bar"></span></div>
+<header class="db-nav-wrap" id="db-nav-wrap">
+  <div class="db-wrap db-nav">
+    <a class="db-brand" href="#hero" aria-label="{{ school.name|default:'Daybook' }} home">
+      <span class="db-brand-mark" aria-hidden="true">{% if school.logo %}<img src="/photo/school/{{ school.pk }}/" alt="">{% endif %}</span>
+      <span class="db-brand-text">
+        <strong>{{ school.name|default:"Daybook" }}</strong>
+        <span>Daybook School Portal</span>
+      </span>
+    </a>
+
+    <nav class="db-nav-links" aria-label="Primary navigation">
+      <a href="#features">Features</a>
+      <a href="#about">About</a>
+      <a href="#preview">Preview</a>
+      <a href="#roles">Roles</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+
+    <div class="db-nav-actions">
+      <button type="button" class="db-util-btn db-desktop-only" id="language" aria-label="Toggle language">தமிழ்</button>
+      <button type="button" class="db-util-btn db-desktop-only" id="theme" aria-label="Toggle color theme">Dark mode</button>
+      {% if role %}
+        <a class="db-btn db-btn-primary db-nav-cta-sm" href="/desk/">Open dashboard</a>
+      {% else %}
+        <a class="db-btn db-btn-ghost db-desktop-only db-nav-cta-sm" href="/accounts/login/">Sign in</a>
+        <a class="db-btn db-btn-primary db-nav-cta-sm" href="{% if v %}/table/{{ v.pk }}/{% else %}/accounts/login/{% endif %}">Get started</a>
+      {% endif %}
+      <button type="button" class="db-burger" id="db-burger" aria-expanded="false" aria-controls="db-mobile-menu" aria-label="Toggle navigation menu">
+        <span class="db-burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="db-wrap db-mobile-menu" id="db-mobile-menu" aria-hidden="true">
+    <div class="db-mobile-inner">
+      <a class="db-m-link" href="#features">Features</a>
+      <a class="db-m-link" href="#about">About</a>
+      <a class="db-m-link" href="#preview">Live Preview</a>
+      <a class="db-m-link" href="#roles">Built for Every Role</a>
+      <a class="db-m-link" href="#how-it-works">How It Works</a>
+      <a class="db-m-link" href="#faq">FAQ</a>
+      <div class="db-mobile-utils">
+        <button type="button" class="db-util-btn" id="db-lang-mobile">தமிழ் / EN</button>
+        <button type="button" class="db-util-btn" id="db-theme-mobile">Switch theme</button>
+        {% if role %}
+          <a class="db-btn db-btn-primary db-nav-cta-sm" href="/desk/">Open dashboard</a>
+        {% else %}
+          <a class="db-btn db-btn-secondary db-nav-cta-sm" href="/accounts/login/">Sign in</a>
+          <a class="db-btn db-btn-primary db-nav-cta-sm" href="/table/">Timetable</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block site_main %}
+<main id="main">
+  {% if messages %}
+  <div class="db-wrap db-flash-wrap">
+    {% for msg in messages %}
+      <div role="status" class="db-flash">{{ msg }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- ================= HERO SECTION ================= -->
+  <section class="db-hero" id="hero">
+    <div class="db-hero-bg" aria-hidden="true"></div>
+    <div class="db-hero-grid-bg" aria-hidden="true"></div>
+    <div class="db-spotlight" id="db-spotlight" aria-hidden="true"></div>
+    <div class="db-orb db-orb-1" aria-hidden="true"></div>
+    <div class="db-orb db-orb-2" aria-hidden="true"></div>
+
+    <div class="db-wrap">
+      <div class="db-hero-grid">
+        <div class="db-hero-copy">
+          <div class="db-stagger">
+            <span class="db-eyebrow">
+              <span class="db-dot-live" aria-hidden="true"></span>
+              {% if v %}Live week · {{ v.monday|date:"j M Y" }}{% else %}{{ today|date:"D, j M Y" }}{% endif %}
+            </span>
+          </div>
+
+          <h1 class="db-hero-title db-stagger">
+            Every school day,<br>
+            <span class="db-grad-text">effortlessly aligned.</span>
+          </h1>
+
+          <p class="db-hero-sub db-stagger">
+            Welcome to <strong>{{ school.name|default:"Daybook" }}</strong>. One unified workspace for clash-free weekly timetables, attendance registers, substitutions, homework, notices, and a live role-aware campus assistant.
+          </p>
+
+          <div class="db-hero-ctas db-stagger">
+            {% if role %}
+              <a class="db-btn db-btn-primary db-btn-lg" data-magnetic href="/desk/">
+                Open dashboard
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+            {% else %}
+              <a class="db-btn db-btn-primary db-btn-lg" data-magnetic href="/accounts/login/">
+                Sign in to your portal
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+            {% endif %}
+            <a class="db-btn db-btn-secondary db-btn-lg" data-magnetic href="#preview">
+              Explore live preview
+            </a>
+          </div>
+
+          <div class="db-hero-meta db-stagger">
+            <span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Role-based access
+            </span>
+            <span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              {{ stats.periods }} teaching periods / day
+            </span>
+            <span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+              English &amp; தமிழ்
+            </span>
+          </div>
+        </div>
+
+        <div class="db-hero-stage db-stagger">
+          <div class="db-float-card db-fc-top" aria-hidden="true">
+            <div class="db-fc-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div>
+              <strong>{% if v %}Published #{{ v.pk }}{% else %}Draft Ready{% endif %}</strong>
+              <span>{% if stats.lessons %}{{ stats.lessons }} lessons scheduled{% else %}Timetable studio ready{% endif %}</span>
+            </div>
+          </div>
+
+          <div class="db-stage-card" id="db-stage-card">
+            <div class="db-stage-top">
+              <span class="db-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>{{ today|date:"l, j M Y" }}</span>
+              <span>Daybook v1</span>
+            </div>
+            <div class="db-stage-media">
+              <img src="/static/campus.webp" alt="{{ school.name|default:'School' }} campus" loading="eager" fetchpriority="high">
+              <div class="db-stage-overlay">
+                <div>
+                  <strong>{{ school.name|default:"Daybook School" }}</strong>
+                  <small>{% if v %}Active timetable week of {{ v.monday|date:"j F Y" }}{% else %}Ready to publish your first week{% endif %}</small>
+                </div>
+                <span class="db-stage-pill">{% if v %}● Live{% else %}Setup{% endif %}</span>
+              </div>
+            </div>
+            <div class="db-stage-mini-grid">
+              <div class="db-mini-cell">
+                <span>Classes</span>
+                <strong>{{ stats.rooms }} rooms</strong>
+              </div>
+              <div class="db-mini-cell">
+                <span>Faculty</span>
+                <strong>{{ stats.staff }} teachers</strong>
+              </div>
+              <div class="db-mini-cell">
+                <span>Next event</span>
+                <strong>{% if events %}{{ events.0.date|date:"d M" }} · {{ events.0.title|truncatechars:14 }}{% else %}All clear{% endif %}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="db-float-card db-fc-bottom" aria-hidden="true">
+            <div class="db-fc-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <div>
+              <strong>{{ stats.notices }} active notice{{ stats.notices|pluralize }}</strong>
+              <span>{% if notices %}{{ notices.0.title|truncatechars:26 }}{% else %}School board updated{% endif %}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;">
+        <a class="db-scroll-cue" href="#metrics" aria-label="Scroll to overview">
+          <span class="db-scroll-mouse" aria-hidden="true"></span>
+          <span>Scroll to explore</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VERIFIED METRICS STRIP ================= -->
+  <section class="db-metrics-bar" id="metrics" aria-label="Live school statistics">
+    <div class="db-wrap db-metrics-grid">
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.standards }}">{{ stats.standards }}</strong>
+        <span>Standards</span>
+      </div>
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.rooms }}">{{ stats.rooms }}</strong>
+        <span>Active Classes</span>
+      </div>
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.staff }}">{{ stats.staff }}</strong>
+        <span>Faculty Members</span>
+      </div>
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.subjects }}">{{ stats.subjects }}</strong>
+        <span>Core Subjects</span>
+      </div>
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.periods }}">{{ stats.periods }}</strong>
+        <span>Periods / Day</span>
+      </div>
+      <div class="db-metric db-reveal">
+        <strong data-count="{{ stats.lessons }}">{{ stats.lessons }}</strong>
+        <span>Weekly Lessons</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INTERACTIVE BENTO FEATURES + FINDER ================= -->
+  <section class="db-section" id="features">
+    <div class="db-wrap">
+      <div class="db-section-head db-reveal">
+        <span class="db-eyebrow">Platform Capabilities</span>
+        <h2>Built around how real schools run every single day.</h2>
+        <p>From instant timetable lookup and AM/PM registers to cover assignments, homework hand-ins, and parent fee receipts — every workflow lives in one fast, role-scoped system.</p>
+      </div>
+
+      <div class="db-bento">
+        <!-- Featured Bento Card: LIVE DJANGO TIMETABLE FINDER -->
+        <article class="db-bento-card db-bento-featured db-no-tilt db-col-7 db-reveal" id="finder-card">
+          <span class="db-card-badge">
+            <span class="db-dot-live" aria-hidden="true"></span>
+            {% if v %}Published · Week of {{ v.monday|date:"j F Y" }}{% else %}No timetable published yet{% endif %}
+          </span>
+          <h3>Find a class or teacher timetable</h3>
+          <p>Look up any published class schedule or search teachers by name directly from the live database.</p>
+
+          {% if v %}
+            {% if role == "Student" %}
+              <div style="margin-top:1.4rem;">
+                <a class="db-btn db-btn-primary" href="/table/">View my timetable →</a>
+              </div>
+            {% else %}
+              <form class="db-finder-form" method="get" action="/" id="db-finder-form">
+                <div class="db-finder-row">
+                  <label class="db-field">
+                    <span>Standard</span>
+                    <select name="standard">
+                      <option value="">All standards</option>
+                      {% for x in standards %}
+                        <option value="{{ x.pk }}" {% if g == x.pk|stringformat:"s" %}selected{% endif %}>Std {{ x }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label class="db-field">
+                    <span>Section</span>
+                    <select name="section">
+                      <option value="">All sections</option>
+                      {% for x in sections %}
+                        <option value="{{ x.pk }}" {% if sec == x.pk|stringformat:"s" %}selected{% endif %}>Section {{ x }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <button type="submit" class="db-btn db-btn-primary" name="view" value="1">View class →</button>
+                </div>
+                {% if has_view %}
+                  <p class="db-finder-note">Choose both a standard and a section to open that class timetable.</p>
+                {% endif %}
+
+                <div class="db-finder-search">
+                  <label class="db-field">
+                    <span>Teacher name</span>
+                    <input name="q" type="search" placeholder="Search by teacher name…" value="{{ q }}" autocomplete="off">
+                  </label>
+                  <button type="submit" class="db-btn db-btn-secondary" name="lookup" value="1">Find teachers</button>
+                </div>
+              </form>
+              {% if has_lookup %}
+                <div class="db-finder-results" aria-live="polite">
+                  {% for t in results %}
+                    <a href="/table/{{ v.pk }}/?mode=teacher&amp;teacher={{ t.pk }}">{{ t.name }} →</a>
+                  {% empty %}
+                    <span class="db-finder-note">No matching teachers found.</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endif %}
+          {% else %}
+            <p style="margin-top:1rem;">Published timetables will appear here as soon as the school publishes a week.</p>
+          {% endif %}
+        </article>
+
+        <!-- Bento Card 2: Attendance & Leave -->
+        <article class="db-bento-card db-col-5 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <h3>AM/PM Attendance &amp; Leave</h3>
+          <p>Teachers record student attendance with half-day AM/PM support and instant bulk mark-present controls, while principals track unfinished registers across every class.</p>
+          <div class="db-chip-row">
+            <span class="db-chip">Half-day sessions</span>
+            <span class="db-chip">Leave routing</span>
+            <span class="db-chip">Staff attendance</span>
+          </div>
+          <a class="db-card-link" href="/attendance/students/">Open attendance →</a>
+        </article>
+
+        <!-- Bento Card 3: Timetable Studio -->
+        <article class="db-bento-card db-col-4 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          </div>
+          <h3>Timetable Studio &amp; Solver</h3>
+          <p>Check constraints first, generate clash-free weekly schedules across all classes, lock key periods, swap safely, and export to PDF, Word, or Excel.</p>
+          <a class="db-card-link" href="/studio/">Open studio →</a>
+        </article>
+
+        <!-- Bento Card 4: Substitutions & Workload -->
+        <article class="db-bento-card db-col-4 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>Substitutions &amp; Workload</h3>
+          <p>Subject-matched cover suggestions check teacher availability and daily/weekly load caps before confirming duties after leave or calendar changes.</p>
+          <a class="db-card-link" href="/cover/">Manage cover →</a>
+        </article>
+
+        <!-- Bento Card 5: Homework, Quizzes & Marks -->
+        <article class="db-bento-card db-col-4 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          </div>
+          <h3>Quizzes, Homework &amp; Marks</h3>
+          <p>Share lesson resources, collect student PDF/image hand-ins, run auto-graded quizzes, and track student progress with printable report cards.</p>
+          <a class="db-card-link" href="/quizzes/">Explore quizzes →</a>
+        </article>
+
+        <!-- Bento Card 6: Fees, Receipts & Logins -->
+        <article class="db-bento-card db-col-6 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </div>
+          <h3>Teacher Logins, Fees &amp; Receipts</h3>
+          <p>Every teacher signs in with a separate username and password managed by the principal. Track fee charges, payments received, overpayment checks, and printable PDF receipts.</p>
+          <div class="db-chip-row">
+            <span class="db-chip">Separate staff logins</span>
+            <span class="db-chip">Fee ledger</span>
+            <span class="db-chip">Printable receipts</span>
+          </div>
+          <a class="db-card-link" href="/staff-logins/">Manage teacher logins →</a>
+        </article>
+
+        <!-- Bento Card 7: Community, Recovery & Bilingual -->
+        <article class="db-bento-card db-col-6 db-reveal">
+          <div class="db-icon-box" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <h3>Messaging, Feedback &amp; OTP Security</h3>
+          <p>Role-scoped conversations, tracked feedback tickets (with anonymous option), lesson plans, question papers, OTP-verified email updates, and one-click English/தமிழ் switching.</p>
+          <div class="db-chip-row">
+            <span class="db-chip">Feedback tracker</span>
+            <span class="db-chip">OTP recovery</span>
+            <span class="db-chip">Dark &amp; light mode</span>
+          </div>
+          <a class="db-card-link" href="/tools/">Explore daily tools →</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ABOUT SPLIT-SCREEN SECTION ================= -->
+  <section class="db-section db-section-alt" id="about">
+    <div class="db-wrap db-about-grid">
+      <div class="db-about-visual db-reveal">
+        <div class="db-about-frame">
+          <img src="/static/campus-gate.jpg" alt="{{ school.name|default:'School' }} campus entrance" loading="lazy">
+          <div class="db-about-badge">
+            <div>
+              <strong>{{ school.name|default:"Daybook School" }}</strong>
+              <span>{% if slots %}{{ slots.0.start|time:"H:i" }} – {% with last=slots|last %}{{ last.end|time:"H:i" }}{% endwith %} bell schedule{% else %}Configured school workspace{% endif %}</span>
+            </div>
+            <span class="db-stage-pill">{{ stats.subjects }} subjects</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="db-reveal">
+        <span class="db-eyebrow">Why Daybook</span>
+        <h2 style="margin-top:1rem;font-size:clamp(1.95rem,3.6vw,2.9rem);">Calm software designed for the rhythm of a school week.</h2>
+        <p style="margin-top:1rem;font-size:1.03rem;">Spreadsheets drift and message threads bury urgent updates. Daybook brings every published schedule, register, holiday change, and family notification into a single source of truth with strict role boundaries.</p>
+
+        <div class="db-about-list">
+          <div class="db-about-item">
+            <span class="db-check-dot" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div>
+              <strong>Automatic holiday &amp; exam recalculation</strong>
+              <p>Declare a closure from the calendar and let the solver adjust the week while keeping previous versions archived safely.</p>
+            </div>
+          </div>
+          <div class="db-about-item">
+            <span class="db-check-dot" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div>
+              <strong>Verified privacy boundaries</strong>
+              <p>Students, teachers, and principals only see the records and actions assigned to their role. Private uploads stay protected.</p>
+            </div>
+          </div>
+          <div class="db-about-item">
+            <span class="db-check-dot" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <div>
+              <strong>Export-ready for print &amp; office</strong>
+              <p>Download class, teacher, or master timetables in PDF, Word, or Excel, and keep one-click SQLite backups from Setup.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="db-about-counters">
+          <div>
+            <strong data-count="{{ stats.students }}">{{ stats.students }}</strong>
+            <span>Enrolled students</span>
+          </div>
+          <div>
+            <strong data-count="{{ stats.staff }}">{{ stats.staff }}</strong>
+            <span>Teaching staff</span>
+          </div>
+          <div>
+            <strong data-count="{{ stats.rooms }}">{{ stats.rooms }}</strong>
+            <span>Class sections</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INTERACTIVE PRODUCT PREVIEW (REAL DATA) ================= -->
+  <section class="db-section" id="preview">
+    <div class="db-wrap">
+      <div class="db-section-head center db-reveal">
+        <span class="db-eyebrow">Live Application Preview</span>
+        <h2>Explore real school data right here.</h2>
+        <p>Switch tabs to inspect the live published class timetable, current notice board, bell schedule, and upcoming calendar events pulled directly from Daybook.</p>
+      </div>
+
+      <div class="db-preview-shell db-reveal">
+        <div class="db-preview-chrome">
+          <span class="db-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="db-url-bar" id="db-preview-url">daybook.local/table/{% if v %}{{ v.pk }}/{% endif %}</div>
+          <a class="db-btn db-btn-secondary db-nav-cta-sm" href="{% if v %}/table/{{ v.pk }}/{% else %}/accounts/login/{% endif %}">Open full view →</a>
+        </div>
+
+        <div class="db-tabs" role="tablist" aria-label="Application previews">
+          <button type="button" class="db-tab" role="tab" id="tab-tt" aria-selected="true" aria-controls="panel-tt" data-tab="tt" data-url="daybook.local/table/{% if v %}{{ v.pk }}/{% endif %}" tabindex="0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="22"/></svg>
+            Timetable{% if preview_room %} ({{ preview_room }}){% endif %}
+          </button>
+          <button type="button" class="db-tab" role="tab" id="tab-notices" aria-selected="false" aria-controls="panel-notices" data-tab="notices" data-url="daybook.local/data/notices/" tabindex="-1">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Notice board ({{ notices|length }})
+          </button>
+          <button type="button" class="db-tab" role="tab" id="tab-bell" aria-selected="false" aria-controls="panel-bell" data-tab="bell" data-url="daybook.local/setup/" tabindex="-1">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Bell schedule
+          </button>
+          <button type="button" class="db-tab" role="tab" id="tab-events" aria-selected="false" aria-controls="panel-events" data-tab="events" data-url="daybook.local/data/calendar/" tabindex="-1">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            Upcoming events
+          </button>
+        </div>
+
+        <div class="db-preview-body">
+          <!-- Tab 1: Real Timetable -->
+          <div class="db-tab-panel" role="tabpanel" id="panel-tt" aria-labelledby="tab-tt" data-panel="tt">
+            <div class="db-panel-head">
+              <div>
+                <h3>{% if preview_room %}Class {{ preview_room }} — Weekly schedule{% else %}Weekly timetable{% endif %}</h3>
+                <p style="font-size:0.86rem;">{% if v %}Live published version #{{ v.pk }} · Week starting {{ v.monday|date:"j F Y" }}{% else %}Publish a timetable from Studio to preview lessons here.{% endif %}</p>
+              </div>
+              {% if v and preview_room %}
+                <a class="db-tag" href="/table/{{ v.pk }}/?room={{ preview_room.pk }}">Inspect &amp; export →</a>
+              {% endif %}
+            </div>
+
+            {% if preview_days %}
+              <div class="db-table-scroll">
+                <table class="db-tt">
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      {% for slot in period_slots %}
+                        <th>P{{ slot.period }}<small>{{ slot.start|time:"H:i" }}</small></th>
+                      {% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in preview_days %}
+                      <tr>
+                        <td class="db-day-col">{{ row.short }}</td>
+                        {% for cell in row.cells %}
+                          <td>
+                            {% if cell.color %}
+                              <div class="db-slot-pill db-c{{ cell.color }}">
+                                {{ cell.subject }}
+                                <small>{{ cell.teacher }}</small>
+                              </div>
+                            {% else %}
+                              —
+                            {% endif %}
+                          </td>
+                        {% endfor %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p>No published lessons yet. Sign in as Principal or Teacher to generate a week in Timetable Studio.</p>
+            {% endif %}
+          </div>
+
+          <!-- Tab 2: Real Notices -->
+          <div class="db-tab-panel" role="tabpanel" id="panel-notices" aria-labelledby="tab-notices" data-panel="notices" hidden>
+            <div class="db-panel-head">
+              <div>
+                <h3>Latest notices &amp; announcements</h3>
+                <p style="font-size:0.86rem;">Published directly from the school office.</p>
+              </div>
+              <a class="db-tag" href="/data/notices/">Manage notices →</a>
+            </div>
+            <div class="db-preview-cards">
+              {% for n in notices %}
+                <article class="db-notice-card">
+                  <span class="db-tag {% if n.announcement %}db-tag-warm{% endif %}">{% if n.announcement %}Announcement{% else %}Notice{% endif %} · {{ n.posted|date:"j M Y" }}</span>
+                  <h4>{{ n.title }}</h4>
+                  <p>{{ n.body|linebreaksbr }}</p>
+                </article>
+              {% empty %}
+                <p>No notices published yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Tab 3: Real Bell Schedule -->
+          <div class="db-tab-panel" role="tabpanel" id="panel-bell" aria-labelledby="tab-bell" data-panel="bell" hidden>
+            <div class="db-panel-head">
+              <div>
+                <h3>Daily bell schedule</h3>
+                <p style="font-size:0.86rem;">{{ stats.periods }} teaching periods plus scheduled breaks configured in Daybook.</p>
+              </div>
+              <a class="db-tag" href="/setup/">Edit schedule →</a>
+            </div>
+            <div class="db-bell-grid">
+              {% for slot in slots %}
+                <div class="db-bell-item {% if not slot.period %}is-break{% endif %}">
+                  <strong>{{ slot.title }}</strong>
+                  <span>{{ slot.start|time:"H:i" }} – {{ slot.end|time:"H:i" }}</span>
+                </div>
+              {% empty %}
+                <p>No bell slots configured yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Tab 4: Real Upcoming Events -->
+          <div class="db-tab-panel" role="tabpanel" id="panel-events" aria-labelledby="tab-events" data-panel="events" hidden>
+            <div class="db-panel-head">
+              <div>
+                <h3>Coming up on the school calendar</h3>
+                <p style="font-size:0.86rem;">Events and declared holidays from today ({{ today|date:"j M Y" }}) onward.</p>
+              </div>
+              <a class="db-tag" href="/data/calendar/">Open calendar →</a>
+            </div>
+            <div class="db-preview-cards">
+              {% for e in events %}
+                <article class="db-notice-card">
+                  <span class="db-tag {% if e.holiday %}db-tag-warm{% endif %}">{{ e.date|date:"D, j M Y" }}{% if e.holiday %} · Holiday{% endif %}</span>
+                  <h4>{{ e.title }}</h4>
+                  <p>{% if e.holiday %}School closed. Timetables, attendance, and substitutions adjust automatically.{% else %}Scheduled school event — check notices for timings and venue updates.{% endif %}</p>
+                </article>
+              {% empty %}
+                <div class="db-notice-card">
+                  <span class="db-tag">Calendar clear</span>
+                  <h4>No upcoming events listed</h4>
+                  <p>Sign in as Principal or Staff to add school events, exams, or holidays.</p>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BUILT FOR EVERY ROLE (USE-CASE CAROUSEL) ================= -->
+  <section class="db-section db-section-alt" id="roles">
+    <div class="db-wrap">
+      <div class="db-section-head center db-reveal">
+        <span class="db-eyebrow">Built for Every Role</span>
+        <h2>One portal, three focused experiences.</h2>
+        <p>Swipe or switch roles below to see how principals, teachers, and students use Daybook each day.</p>
+      </div>
+
+      <div class="db-carousel db-reveal" aria-roledescription="carousel" aria-label="Role use cases">
+        <div class="db-carousel-viewport">
+          <div class="db-carousel-track" id="db-carousel-track">
+            <!-- Slide 1: Principal -->
+            <div class="db-role-slide">
+              <div>
+                <span class="db-eyebrow">Administration</span>
+                <h3>Principal</h3>
+                <p>Oversee the entire campus from one calm command center — publish weekly timetables, monitor unfinished registers, review leave, and manage family accounts.</p>
+                <div style="margin-top:1.5rem;">
+                  <a class="db-btn db-btn-primary" href="/overview/">Explore overview →</a>
+                </div>
+              </div>
+              <ul class="db-role-points">
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Generate, validate, lock, swap, and publish clash-free timetables.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Declare holidays and rebuild affected weeks with full version archives.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Track staff attendance, leave balances, fee charges, and audit logs.</li>
+              </ul>
+            </div>
+
+            <!-- Slide 2: Teacher -->
+            <div class="db-role-slide">
+              <div>
+                <span class="db-eyebrow">Faculty</span>
+                <h3>Teachers &amp; Staff</h3>
+                <p>Spend less time on registers and paperwork and more time teaching. Check your daily schedule, cover duties, homework hand-ins, and student support groups effortlessly.</p>
+                <div style="margin-top:1.5rem;">
+                  <a class="db-btn db-btn-primary" href="/desk/">Open teaching desk →</a>
+                </div>
+              </div>
+              <ul class="db-role-points">
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Record AM/PM student attendance with one-tap mark-all-present.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Create auto-graded quizzes, homework resources, and lesson plans.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Review substitution suggestions, workload metrics, and your live assistant.</li>
+              </ul>
+            </div>
+
+            <!-- Slide 3: Student -->
+            <div class="db-role-slide">
+              <div>
+                <span class="db-eyebrow">Learners</span>
+                <h3>Students</h3>
+                <p>Stay on top of classes, assignments, quizzes, and exam dates from any phone or laptop — without digging through paper circulars.</p>
+                <div style="margin-top:1.5rem;">
+                  <a class="db-btn db-btn-primary" href="/quizzes/">Go to quizzes →</a>
+                </div>
+              </div>
+              <ul class="db-role-points">
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>View your personal class timetable, bell times, and school notices.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Submit homework files (PDF/JPEG/PNG) and take online practice quizzes.</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Check attendance history, subject marks, and progress report cards.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="db-carousel-controls">
+          <div class="db-carousel-dots" role="tablist" aria-label="Select role">
+            <button type="button" class="db-dot" data-slide="0" role="tab" aria-selected="true">Principal</button>
+            <button type="button" class="db-dot" data-slide="1" role="tab" aria-selected="false">Teachers</button>
+            <button type="button" class="db-dot" data-slide="2" role="tab" aria-selected="false">Students</button>
+          </div>
+          <div class="db-arrows">
+            <button type="button" class="db-arrow" id="db-prev-slide" aria-label="Previous role">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="db-arrow" id="db-next-slide" aria-label="Next role">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HOW IT WORKS TIMELINE ================= -->
+  <section class="db-section" id="how-it-works">
+    <div class="db-wrap">
+      <div class="db-section-head center db-reveal">
+        <span class="db-eyebrow">How It Works</span>
+        <h2>From setup to smooth school days in four steps.</h2>
+        <p>Scroll through the workflow that powers every week inside Daybook.</p>
+      </div>
+
+      <div class="db-timeline" id="db-timeline">
+        <div class="db-timeline-line" id="db-timeline-line" aria-hidden="true"></div>
+
+        <article class="db-step db-reveal">
+          <span class="db-step-node">01</span>
+          <h3>Configure school structure &amp; staff</h3>
+          <p>Set your school profile, bell slots, classes, subject requirements, and teacher qualifications (up to two active teaching subjects per teacher). Import student rosters cleanly with rollback safety.</p>
+        </article>
+
+        <article class="db-step db-reveal">
+          <span class="db-step-node">02</span>
+          <h3>Generate &amp; publish a clash-free week</h3>
+          <p>Run the pre-flight check in Timetable Studio, generate every class schedule simultaneously, lock or swap individual periods safely, and publish — keeping earlier versions archived automatically.</p>
+        </article>
+
+        <article class="db-step db-reveal">
+          <span class="db-step-node">03</span>
+          <h3>Run daily attendance, cover &amp; learning</h3>
+          <p>Teachers mark AM/PM registers, route leave requests, assign subject-matched substitutes, upload lesson plans and homework, and grade quizzes — all with live notifications.</p>
+        </article>
+
+        <article class="db-step db-reveal">
+          <span class="db-step-node">04</span>
+          <h3>Ask your role-aware assistant anytime</h3>
+          <p>Click the floating robot assistant to get instant live answers tailored to your role — leave approvals, fee totals, and staff schedules for principals; classes today, free periods, and cover duties for teachers.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ANIMATED FAQ ACCORDION ================= -->
+  <section class="db-section db-section-alt" id="faq">
+    <div class="db-wrap">
+      <div class="db-section-head center db-reveal">
+        <span class="db-eyebrow">Frequently Asked Questions</span>
+        <h2>Everything you need to know.</h2>
+        <p>Clear answers on access, timetables, recovery emails, holidays, and privacy.</p>
+      </div>
+
+      <div class="db-faq-list db-reveal">
+        <div class="db-faq-item open">
+          <button type="button" class="db-faq-btn" aria-expanded="true" aria-controls="faq-1">
+            <span>How do I find a class or teacher timetable without signing in?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-1">
+            <div><p>Use the Timetable Finder inside the Features section above to pick a Standard and Section or search by teacher name. You can also click Timetable in the navigation bar to browse the latest published week directly.</p></div>
+          </div>
+        </div>
+
+        <div class="db-faq-item">
+          <button type="button" class="db-faq-btn" aria-expanded="false" aria-controls="faq-2">
+            <span>What can I use to sign in and reset a forgotten password?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-2">
+            <div><p>Sign in with your username or your unique registered email address and Daybook password. If you forget your password, click Forgot password on the sign-in screen to receive a six-digit one-time verification code at your verified email address.</p></div>
+          </div>
+        </div>
+
+        <div class="db-faq-item">
+          <button type="button" class="db-faq-btn" aria-expanded="false" aria-controls="faq-3">
+            <span>What happens when the school declares a holiday mid-week?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-3">
+            <div><p>The principal marks the date as a Holiday from the Calendar. Attendance and cover close for that day, and the solver updates the published week while archiving the previous version so your normal curriculum stays intact.</p></div>
+          </div>
+        </div>
+
+        <div class="db-faq-item">
+          <button type="button" class="db-faq-btn" aria-expanded="false" aria-controls="faq-4">
+            <span>Do teachers have separate usernames and passwords?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-4">
+            <div><p>Yes. Every teacher has their own unique username (such as T001–T120, plus 'teacher' for T091) and a separate password. Principals can review, customize, or reset any teacher's login under Campus → Teacher logins.</p></div>
+          </div>
+        </div>
+
+        <div class="db-faq-item">
+          <button type="button" class="db-faq-btn" aria-expanded="false" aria-controls="faq-5">
+            <span>Does Daybook support Tamil and dark mode across every page?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-5">
+            <div><p>Yes. Your theme preference (Light / Dark) and language preference (English / தமிழ்) are saved in your browser and carry seamlessly between the homepage and every internal portal page.</p></div>
+          </div>
+        </div>
+
+        <div class="db-faq-item">
+          <button type="button" class="db-faq-btn" aria-expanded="false" aria-controls="faq-6">
+            <span>Can anyone view private student records or uploaded files?</span>
+            <span class="db-faq-icon" aria-hidden="true"></span>
+          </button>
+          <div class="db-faq-panel" id="faq-6">
+            <div><p>No. Public pages only display published class timetables, school-wide counts, bell times, notices, and events. Student records, marks, fee ledgers, messages, and uploaded files are strictly gated by role and ownership checks.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FINAL CALL-TO-ACTION ================= -->
+  <section class="db-section">
+    <div class="db-wrap">
+      <div class="db-cta-card db-reveal">
+        <span class="db-eyebrow" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#e0e7ff;">Ready to start</span>
+        <h2 style="margin-top:1.15rem;">Step into a calmer, better-organized school day.</h2>
+        <p>Sign in with your school account to open your personalized dashboard, or explore the live published timetable right away.</p>
+        <div class="db-cta-actions">
+          {% if role %}
+            <a class="db-btn db-btn-primary db-btn-lg" data-magnetic href="/desk/">Open my dashboard →</a>
+          {% else %}
+            <a class="db-btn db-btn-primary db-btn-lg" data-magnetic href="/accounts/login/">Get started — Sign in →</a>
+          {% endif %}
+          <a class="db-btn db-btn-secondary db-btn-lg" data-magnetic href="{% if v %}/table/{{ v.pk }}/{% else %}/table/{% endif %}">Browse live timetable</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block site_footer %}
+<footer class="db-footer">
+  <div class="db-wrap">
+    <div class="db-footer-grid">
+      <div>
+        <a class="db-brand" href="#hero">
+          <span class="db-brand-mark" aria-hidden="true">{% if school.logo %}<img src="/photo/school/{{ school.pk }}/" alt="">{% endif %}</span>
+          <span class="db-brand-text">
+            <strong>{{ school.name|default:"Daybook" }}</strong>
+            <span>Daybook School Portal</span>
+          </span>
+        </a>
+        <p class="db-footer-desc">Unified timetables, attendance, leave substitutions, learning tools, and family updates — designed for clarity and privacy.</p>
+      </div>
+
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#preview">Live preview</a></li>
+          <li><a href="#roles">Roles &amp; benefits</a></li>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Portal modules</h4>
+        <ul>
+          <li><a href="/table/">Timetable</a></li>
+          <li><a href="/attendance/students/">Attendance</a></li>
+          <li><a href="/quizzes/">Quizzes</a></li>
+          <li><a href="/data/notices/">Notices</a></li>
+          <li><a href="/data/calendar/">Calendar</a></li>
+          <li><a href="/staff-logins/">Teacher logins</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Account &amp; access</h4>
+        <ul>
+          {% if role %}
+            <li><a href="/desk/">My day dashboard</a></li>
+            <li><a href="/account/">My account</a></li>
+            <li><a href="/accounts/email/">Recovery email</a></li>
+            <li><a href="/accounts/password_change/">Change password</a></li>
+          {% else %}
+            <li><a href="/accounts/login/">Sign in</a></li>
+            <li><a href="/accounts/password_reset/">Forgot password</a></li>
+            <li><a href="/tools/">Portal search</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="db-footer-bottom">
+      <span>© <span id="db-year">{% now "Y" %}</span> {{ school.name|default:"Daybook" }}. Built with Daybook Community.</span>
+      <button type="button" class="db-back-top" id="db-back-top" aria-label="Back to top">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+        Back to top
+      </button>
+    </div>
+  </div>
+</footer>
+<div class="db-toasts" id="db-toasts" aria-live="polite" aria-atomic="true"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/home.js" defer></script>
+{% endblock %}

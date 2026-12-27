@@ -204,6 +204,49 @@ def home(r):
         if room:
             return redirect(f"/table/{v.pk}/?room={room.pk}")
         messages.error(r, "No class found for this selection.")
+    stats = {
+        "standards": Standard.objects.count(),
+        "rooms": len(rooms),
+        "staff": Staff.objects.count(),
+        "students": Student.objects.count(),
+        "subjects": Subject.objects.count(),
+        "lessons": v.lesson_set.count() if v else 0,
+        "periods": Slot.objects.exclude(period=None).count(),
+        "notices": Notice.objects.count(),
+    }
+    slots = list(Slot.objects.all())
+    period_slots = [s for s in slots if s.period]
+    subjects = list(Subject.objects.all())
+    subject_color = {sub.pk: (idx % 7) + 1 for idx, sub in enumerate(subjects)}
+    preview_room = None
+    preview_days = []
+    if v:
+        preview_room = (
+            next((c for c in rooms if c.standard.number == 10 and c.section.name == "A"), None)
+            or (rooms[0] if rooms else None)
+        )
+        if preview_room:
+            preview_lessons = list(
+                v.lesson_set.filter(room=preview_room)
+                .select_related("subject", "staff")
+                .order_by("day", "period")
+            )
+            by_day_period = {(x.day, x.period): x for x in preview_lessons}
+            active_days = sorted({x.day for x in preview_lessons})
+            for d in active_days:
+                cells = []
+                for slot in period_slots:
+                    lesson = by_day_period.get((d, slot.period))
+                    cells.append(
+                        {
+                            "period": slot.period,
+                            "time": f"{slot.start:%H:%M}",
+                            "subject": lesson.subject.name if lesson else "—",
+                            "teacher": lesson.staff.name if lesson else "",
+                            "color": subject_color.get(lesson.subject_id, 1) if lesson else 0,
+                        }
+                    )
+                preview_days.append({"day": WEEK[d], "short": WEEK[d][:3], "cells": cells})
     return page(
         r,
         "School home",
@@ -216,5 +259,14 @@ def home(r):
         q=q,
         results=results,
         notices=Notice.objects.all()[:12],
-        events=Event.objects.filter(date__gte=timezone.localdate())[:4],
+        events=Event.objects.filter(date__gte=timezone.localdate())[:6],
+        stats=stats,
+        slots=slots,
+        period_slots=period_slots,
+        subjects=subjects,
+        preview_room=preview_room,
+        preview_days=preview_days,
+        has_lookup="lookup" in r.GET,
+        has_view=bool(r.GET.get("view")),
+        rooms_count=len(rooms),
     )

@@ -542,3 +542,73 @@ def allocate(r, pk):
 
 
 urls.append(path("allocate/<int:pk>/", allocate))
+
+
+@allow(ADMIN)
+def staff_logins(r):
+    import csv
+    from django.http import HttpResponse
+
+    q = r.GET.get("q", "").strip()
+    qs = Staff.objects.select_related("user", "first", "second").order_by("code")
+    if q:
+        qs = qs.filter(
+            m.Q(name__icontains=q)
+            | m.Q(code__icontains=q)
+            | m.Q(email__icontains=q)
+            | m.Q(user__username__icontains=q)
+        )
+    if r.GET.get("export") == "csv":
+        resp = HttpResponse(content_type="text/csv")
+        resp["Content-Disposition"] = 'attachment; filename="teacher_usernames.csv"'
+        writer = csv.writer(resp)
+        writer.writerow(["Staff ID", "Name", "Subject 1", "Subject 2", "Email", "Username", "Active"])
+        for t in qs:
+            writer.writerow([
+                t.code,
+                t.name,
+                t.first.name if t.first else "",
+                t.second.name if t.second else "",
+                t.email,
+                t.user.username if t.user else "",
+                "Yes" if (t.user and t.user.is_active) else "No",
+            ])
+        return resp
+    if r.method == "POST":
+        action = r.POST.get("action")
+        if action == "reset_one" and r.POST.get("staff_id", "").isdigit():
+            t = get_object_or_404(Staff, pk=int(r.POST["staff_id"]))
+            num = t.code.lstrip("Tt")
+            username = (r.POST.get("username") or (t.user.username if t.user else t.code)).strip()
+            raw_pw = r.POST.get("password", "").strip() or (f"Faculty!{num}" if t.code != "T091" else "Campus!2026T")
+            user = t.user or User()
+            user.username = username
+            user.email = t.email
+            user.is_active = True
+            try:
+                user.full_clean(exclude=["password"])
+                validate_password(raw_pw, user)
+            except ValidationError as exc:
+                messages.error(r, f"{t.name}: " + " ".join(exc.messages))
+            else:
+                user.set_password(raw_pw)
+                user.save()
+                t.user = user
+                t.save(update_fields=["user"])
+                log(r, f"Updated teacher login for {t.code} ({username})")
+                messages.success(r, f"Saved login for {t.name} ({t.code}) — username: {username}, password: {raw_pw}")
+            return redirect(r.get_full_path())
+    rows = list(qs)
+    active_count = sum(1 for t in rows if t.user and t.user.is_active)
+    return page(
+        r,
+        "Teacher logins & passwords",
+        "staff_logins",
+        rows=rows,
+        q=q,
+        active_count=active_count,
+        total_count=len(rows),
+    )
+
+
+urls.append(path("staff-logins/", staff_logins))
