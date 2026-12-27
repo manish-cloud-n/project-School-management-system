@@ -142,7 +142,8 @@ if _env_path.is_file():
         _k, _v = _line.split("=", 1)
         os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-DEBUG = os.getenv("DEBUG", "1") == "1"
+_is_vercel = bool(os.getenv("VERCEL"))
+DEBUG = os.getenv("DEBUG", "0" if _is_vercel else "1") == "1"
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.getenv(
@@ -169,12 +170,15 @@ for _env_host in ("RENDER_EXTERNAL_HOSTNAME", "VERCEL_URL"):
             CSRF_TRUSTED_ORIGINS.append(_origin)
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
-    if not DEBUG:
+    if not DEBUG and not _is_vercel:
         raise RuntimeError("Set SECRET_KEY for deployment")
-    path = BASE_DIR / ".local-key"
-    if not path.exists():
-        path.write_text(secrets.token_urlsafe(64))
-    SECRET_KEY = path.read_text()
+    path = Path("/tmp/.local-key") if _is_vercel else (BASE_DIR / ".local-key")
+    try:
+        if not path.exists():
+            path.write_text(secrets.token_urlsafe(64))
+        SECRET_KEY = path.read_text()
+    except OSError:
+        SECRET_KEY = secrets.token_urlsafe(64)
 from urllib.parse import urlparse, unquote
 
 _db_url = os.getenv("SUPABASE_DB_URL", "").strip() or os.getenv("DATABASE_URL", "").strip()
@@ -206,9 +210,11 @@ elif os.getenv("PGDATABASE"):
         "CONN_HEALTH_CHECKS": True,
     }
 else:
+    if _is_vercel:
+        DATABASES["default"]["NAME"] = Path("/tmp/db.sqlite3")
     DATABASES["default"]["OPTIONS"] = {"timeout": 30, "transaction_mode": "IMMEDIATE"}
-MEDIA_ROOT = BASE_DIR / "private_uploads"
-STATIC_ROOT = BASE_DIR / "collected"
+MEDIA_ROOT = Path("/tmp/private_uploads") if _is_vercel else (BASE_DIR / "private_uploads")
+STATIC_ROOT = Path("/tmp/collected") if _is_vercel else (BASE_DIR / "collected")
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/desk/"
 LOGOUT_REDIRECT_URL = "/"
@@ -235,3 +241,9 @@ AUTHENTICATION_BACKENDS = ["portal.auth.SchoolBackend"]
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
 SUPABASE_DB_URL_SET = bool(os.getenv("SUPABASE_DB_URL", "").strip() or os.getenv("DATABASE_URL", "").strip())
+
+# Ensure SQLite tables exist gracefully on cold Vercel serverless starts
+if _is_vercel and "sqlite" in DATABASES["default"]["ENGINE"]:
+    _vercel_db = Path(DATABASES["default"]["NAME"])
+    if not _vercel_db.exists():
+        os.environ.setdefault("DAYBOOK_NEEDS_TMP_MIGRATE", "1")
