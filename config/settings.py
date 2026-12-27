@@ -48,6 +48,11 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+import importlib.util
+
+if importlib.util.find_spec("whitenoise"):
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
@@ -198,11 +203,10 @@ if os.getenv("SMTP_HOST"):
         },
     }
 if not DEBUG:
-    if not os.getenv("SMTP_HOST"):
-        raise RuntimeError("Configure SMTP for deployed recovery.")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_SSL_REDIRECT = True
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "1") == "1"
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 AUTHENTICATION_BACKENDS = ["portal.auth.SchoolBackend"]
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
