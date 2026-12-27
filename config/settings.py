@@ -147,23 +147,26 @@ ALLOWED_HOSTS = [
     h.strip()
     for h in os.getenv(
         "ALLOWED_HOSTS",
-        "localhost,127.0.0.1,[::1],.onrender.com",
+        "localhost,127.0.0.1,[::1],.onrender.com,.vercel.app",
     ).split(",")
     if h.strip()
 ]
-_render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
-if _render_host and _render_host not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(_render_host)
+for _env_host in ("RENDER_EXTERNAL_HOSTNAME", "VERCEL_URL"):
+    _val = os.getenv(_env_host, "").strip()
+    if _val and _val not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_val)
 
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
-    for o in os.getenv("CSRF_TRUSTED_ORIGINS", "https://*.onrender.com").split(",")
+    for o in os.getenv("CSRF_TRUSTED_ORIGINS", "https://*.onrender.com,https://*.vercel.app").split(",")
     if o.strip()
 ]
-if _render_host:
-    _render_origin = f"https://{_render_host}"
-    if _render_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+for _env_host in ("RENDER_EXTERNAL_HOSTNAME", "VERCEL_URL"):
+    _val = os.getenv(_env_host, "").strip()
+    if _val:
+        _origin = f"https://{_val}"
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     if not DEBUG:
