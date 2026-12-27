@@ -1,10 +1,56 @@
+import json
 import logging
+import os
+import threading
+import urllib.request
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.db.backends.signals import connection_created
 from django.dispatch import receiver
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
+
+
+def _sync_login_log_to_supabase(row):
+    """Best-effort async mirror of LoginActivity into Supabase public.login_logs (server-side secret key only)."""
+    sb_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    sb_secret = os.getenv("SUPABASE_SECRET_KEY", "").strip() or os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not (sb_url and sb_secret):
+        return
+
+    payload = {
+        "local_id": row.pk,
+        "username": row.username,
+        "display_name": row.display_name,
+        "staff_code": row.staff.code if row.staff_id and row.staff else None,
+        "role": row.role,
+        "method": row.method,
+        "event": row.event,
+        "login_at": row.login_at.isoformat(),
+        "logout_at": row.logout_at.isoformat() if row.logout_at else None,
+        "duration_minutes": row.duration_minutes,
+        "ip_address": row.ip_address,
+        "user_agent": row.user_agent,
+    }
+
+    def _send():
+        try:
+            req = urllib.request.Request(
+                f"{sb_url}/rest/v1/login_logs?on_conflict=local_id",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "apikey": sb_secret,
+                    "Authorization": f"Bearer {sb_secret}",
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates,return=minimal",
+                },
+                method="POST",
+            )
+            urllib.request.urlopen(req, timeout=8).close()
+        except Exception as exc:
+            logger.debug("Supabase login_logs mirror skipped: %s", exc)
+
+    threading.Thread(target=_send, daemon=True).start()
 
 
 def _client_ip(request):
@@ -55,7 +101,7 @@ def _record_login(sender, request, user, **kwargs):
         )
         method = getattr(request, "_login_method", "Password") if request else "Password"
         skey = (request.session.session_key or "")[:64] if request else ""
-        LoginActivity.objects.create(
+        row = LoginActivity.objects.create(
             user=user,
             staff=staff,
             username=user.username[:150],
@@ -68,6 +114,7 @@ def _record_login(sender, request, user, **kwargs):
             ip_address=_client_ip(request),
             user_agent=_user_agent(request),
         )
+        _sync_login_log_to_supabase(row)
         Audit.objects.create(actor=user.username, action=f"Signed in ({method})")
     except Exception as exc:
         logger.warning("Failed to record login activity: %s", exc)
@@ -89,6 +136,7 @@ def _record_logout(sender, request, user, **kwargs):
         if row:
             row.logout_at = now
             row.save(update_fields=["logout_at"])
+            _sync_login_log_to_supabase(row)
         Audit.objects.create(actor=user.username, action="Signed out")
     except Exception as exc:
         logger.warning("Failed to record logout activity: %s", exc)
@@ -102,7 +150,7 @@ def _record_failed_login(sender, credentials, request, **kwargs):
         raw_user = str((credentials or {}).get("username") or "").strip()[:150]
         if not raw_user:
             return
-        LoginActivity.objects.create(
+        row = LoginActivity.objects.create(
             user=None,
             staff=None,
             username=raw_user,
@@ -115,5 +163,6 @@ def _record_failed_login(sender, credentials, request, **kwargs):
             ip_address=_client_ip(request),
             user_agent=_user_agent(request),
         )
+        _sync_login_log_to_supabase(row)
     except Exception as exc:
         logger.warning("Failed to record failed login: %s", exc)
