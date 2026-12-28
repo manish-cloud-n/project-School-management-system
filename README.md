@@ -1,11 +1,5 @@
 # Green Field School Management System (Daybook)
 
-## Links
-- **Localhost (Local Development)**: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- **Live Vercel Deployment**: [https://school-management-system-five-dun.vercel.app/](https://school-management-system-five-dun.vercel.app/)
-- **Live Render Deployment**: [https://project-school-management-system.onrender.com/](https://project-school-management-system.onrender.com/)
-- **GitHub Repository**: [https://github.com/manish-cloud-n/project-School-management-system](https://github.com/manish-cloud-n/project-School-management-system)
-
 ## Quick Start (Localhost)
 ```powershell
 .\.venv\Scripts\python.exe manage.py migrate
