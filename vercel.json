@@ -2,6 +2,10 @@
   "version": 2,
   "builds": [
     {
+      "src": "portal/static/**",
+      "use": "@vercel/static"
+    },
+    {
       "src": "config/wsgi.py",
       "use": "@vercel/python",
       "config": {
@@ -11,6 +15,10 @@
     }
   ],
   "routes": [
+    {
+      "src": "/static/(.*)",
+      "dest": "/portal/static/$1"
+    },
     {
       "src": "/(.*)",
       "dest": "config/wsgi.py"
