@@ -52,6 +52,8 @@ import importlib.util
 
 if importlib.util.find_spec("whitenoise"):
     MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    WHITENOISE_USE_FINDERS = True
+    WHITENOISE_AUTOREFRESH = False
 
 ROOT_URLCONF = "config.urls"
 
