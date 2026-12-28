@@ -145,6 +145,7 @@ if _env_path.is_file():
         os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
 _is_vercel = bool(os.getenv("VERCEL"))
+_is_render = bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 DEBUG = os.getenv("DEBUG", "0" if _is_vercel else "1") == "1"
 ALLOWED_HOSTS = [
     h.strip()
@@ -172,7 +173,7 @@ for _env_host in ("RENDER_EXTERNAL_HOSTNAME", "VERCEL_URL"):
             CSRF_TRUSTED_ORIGINS.append(_origin)
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
-    if not DEBUG and not _is_vercel:
+    if not DEBUG and not _is_vercel and not _is_render:
         raise RuntimeError("Set SECRET_KEY for deployment")
     path = Path("/tmp/.local-key") if _is_vercel else (BASE_DIR / ".local-key")
     try:
@@ -244,8 +245,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
 SUPABASE_DB_URL_SET = bool(os.getenv("SUPABASE_DB_URL", "").strip() or os.getenv("DATABASE_URL", "").strip())
 
-# Ensure SQLite tables exist gracefully on cold Vercel serverless starts
-if _is_vercel and "sqlite" in DATABASES["default"]["ENGINE"]:
-    _vercel_db = Path(DATABASES["default"]["NAME"])
-    if not _vercel_db.exists():
-        os.environ.setdefault("DAYBOOK_NEEDS_TMP_MIGRATE", "1")
+# Ensure SQLite tables and demo school data exist on cloud hosts (Render / Vercel)
+# when SUPABASE_DB_URL is not configured and the ephemeral container starts empty.
+if (_is_vercel or _is_render) and "sqlite" in DATABASES["default"]["ENGINE"]:
+    os.environ.setdefault("DAYBOOK_NEEDS_TMP_MIGRATE", "1")
